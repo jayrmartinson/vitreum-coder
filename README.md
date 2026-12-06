@@ -33,18 +33,18 @@ A local AI coding workshop for your own PC — zero npm dependencies, no cloud a
 - **Coding harnesses:** Use the built-in Coder, or switch to **Codex CLI**, **Pi**, or **OpenCode** — with one-click in-app install for Codex CLI and Pi, routed directly to your local brain.
 - **Looks, skins & bundles:** Five built-in looks, CSS-only custom skin packs (`skins/`), 13 languages, and shareable JSON setup bundles (which never include keys, paths, or privacy rules).
 
-## Quick start
-1. Install **Node.js 22+** from [nodejs.org](https://nodejs.org) (Windows 10 or 11; an NVIDIA GPU is recommended for local models, or connect Ollama, LM Studio, or an API).
-2. Download or clone this repository.
-3. Double-click **`Start Vitreum.bat`** (or run `npm start` / `node workshop_lead.mjs --open`).
-4. Follow the **Setup Wizard** to pick a backend and model, then click **Finish**.
+## Quick start (Windows 10 / 11)
+**No Node.js or developer tools required:**
+1. Download **`Vitreum-v1.0.1-win-x64.zip`** from the [Releases](https://github.com/jayrmartinson/vitreum-coder/releases/latest) page and extract it anywhere.
+2. Double-click **`Start Vitreum.bat`**.
+3. Follow the **Setup Wizard** to pick a backend and model, then click **Finish**.
 
-To run the self-test suite (961 checks): `npm test`.
+**Running from source (`git clone`):** Double-click **`Start Vitreum.bat`** — if Node.js 22+ is not installed on your PC, it automatically downloads the official portable Node.js LTS runtime into `bin\node\` (SHA-256 verified against `nodejs.org`) without changing your system PATH. From a terminal with Node.js 22+, you can also run `npm start` or `npm test` (961 checks).
 
 Your settings live in `workshop_config.json` (created by the wizard and ignored by git). Coder rules live in `AGENTS.md`, and reusable task starters live in `prompt_cards.json`.
 
 ## Privacy & network
-Vitreum runs locally, collects **zero telemetry**, and requires no account. Everything — threads, archives, Shelf memory, and config — stays in your local folder. Outbound network requests only happen when you explicitly ask Vitreum to download or check something (Hugging Face model files, official `llama.cpp` GitHub releases, npm when installing Codex CLI or Pi) or when you configure your own cloud API endpoint.
+Vitreum runs locally, collects **zero telemetry**, and requires no account. Everything — threads, archives, Shelf memory, and config — stays in your local folder. Outbound network requests only happen when you explicitly ask Vitreum to download or check something (Hugging Face model files, official `llama.cpp` GitHub releases, npm when installing Codex CLI or Pi, or official portable Node.js from `nodejs.org` if running from source without Node installed) or when you configure your own cloud API endpoint.
 
 ## Credits & license
 - **License:** MIT — see `LICENSE`.
