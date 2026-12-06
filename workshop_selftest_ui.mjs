@@ -114,7 +114,7 @@ async function uiTests(check) {
     && (page.match(/id="roloBtn"/g) || []).length === 1 && (page.match(/id="deck"/g) || []).length === 1 && /t: "Record a Logbook entry"/.test(page) && (page.match(/^\s*\{ t: "/gm) || []).length === 6, "the deck or its storage is not as expected");
   check("page: New task and Library are the two drawers under the plate (once each); no drawer under the composer, no Library plate under the shelf", (page.match(/id="newTask"/g) || []).length === 1 && (page.match(/id="libBtn"/g) || []).length === 1 && /<div class="hutch">\s*<button id="newTask"[^>]*class="dwr"[\s\S]{0,260}<button id="libBtn"[^>]*class="dwr"/.test(page) && !/class="apron"|class="libbtn"/.test(page), "the drawers are not as expected");
   check("page: the console's readout is drawn here (seven-segment digits, an LCD with two lines) and goes dark with the lamp", /class='d7/.test(page) && /id="lcd1"/.test(page) && /id="model"/.test(page) && /body\[data-lamp=off\] \.ro \.d7>\*/.test(page) && /body\[data-lamp=off\] \.lcdglass::before/.test(page) && /id="clock"/.test(page), "a readout piece is missing");
-  check("page: thread actions call only the four thread routes (Dec 5: plus undo, Time Machine)", [...scripts.join("\n").matchAll(/"\/api\/session\/(\w+)"/g)].every((m) => ["rename", "delete", "pin", "undo"].includes(m[1])), "other route");
+  check("page: thread actions call only the four thread routes (Dec 5: plus undo, Rewind)", [...scripts.join("\n").matchAll(/"\/api\/session\/(\w+)"/g)].every((m) => ["rename", "delete", "pin", "undo"].includes(m[1])), "other route");
 }
 
 export { uiTests };

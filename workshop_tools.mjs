@@ -211,7 +211,7 @@ async function applyChange(abs, before, after, ctx, kind) {
     steps.push({ icon: "✅", label: `Syntax check passed (node --check ${W.basename(abs)})` });
   } else if (ext === ".json") steps.push({ icon: "✅", label: `JSON check passed (${W.basename(abs)})` });
   ctx.changed.add(lowAbs);
-  if (ctx.snapshot) recordTurnChange(ctx.snapshot, { file: abs, existed: before !== null, archive: arch, beforeText: before ?? "", afterText: after });   // Time Machine (Dec 5, 2026)
+  if (ctx.snapshot) recordTurnChange(ctx.snapshot, { file: abs, existed: before !== null, archive: arch, beforeText: before ?? "", afterText: after });   // Rewind (Dec 5, 2026)
   const archNote = arch ? `\nOriginal archived at: ${arch}` : "\n(new file, nothing to archive)";
   return { content: `${kind === "edit" ? "Edited" : "Wrote"} ${abs}: +${diff.added} −${diff.removed} lines.${archNote}\n${isCode ? "node --check passed." : ext === ".json" ? "JSON is valid." : ""}\n${cut(diff.text, 4000)}`, steps, ok: true, diff: diff.text };
 }

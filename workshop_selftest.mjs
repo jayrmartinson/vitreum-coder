@@ -147,7 +147,7 @@ async function selfTest() {
   await loraBrowseTests(check);
   await pinBrowseTests(check);
   await step4Tests(check);
-  // ---- Time Machine (Dec 5, 2026): per-turn snapshots and Undo Last Turn, on a throwaway root ----
+  // ---- Rewind (Dec 5, 2026): per-turn snapshots and Undo Last Turn, on a throwaway root ----
   await snapshotTests(check);
   // ---- Settings → Advanced → Update llama.cpp (Dec 5, 2026): made-up GitHub, unpacking and --version, a throwaway root ----
   await engineUpdateTests(check);

@@ -280,7 +280,7 @@ async function runTask(job, emit, signal, over = {}) {
       keep = keep.filter((m) => !m.note).map((m) => (m.reasoning_content ? { ...m, reasoning_content: redact(m.reasoning_content) } : m));
     }
     const copy = composeReport(ctx, job, started, finished, thread);
-    const snapshot = finalizeTurnSnapshot(ctx.snapshot);                                    // Time Machine: null when no file changed
+    const snapshot = finalizeTurnSnapshot(ctx.snapshot);                                    // Rewind: null when no file changed
     thread.turns.push({
       n: turnNo, started: started.toISOString(), finished: finished.toISOString(), mode: ctx.mode, allowDesk: ctx.allowDesk,
       task: job.task, pins: job.pins || [], brain: ctx.brain, rounds: ctx.rounds, status: ctx.status, error: ctx.error,

@@ -199,7 +199,7 @@ function finishTurn(el, reply, copy, id) {
   a.querySelector(".adv").onclick = async (e) => flash(e.currentTarget, await copyText(copy), COPY_REPORT);
   const sv = a.querySelector(".saved"); sv.title = t("turn.savedIn", { path: "Workshop\\Sessions\\" + id + ".json" }); sv.setAttribute("aria-label", sv.title);
 }
-// ---- Time Machine (Dec 5, 2026; POST /api/session/undo, workshop_snapshots.mjs): a turn that changed files shows how many;
+// ---- Rewind (Dec 5, 2026; POST /api/session/undo, workshop_snapshots.mjs): a turn that changed files shows how many;
 // the thread's latest such turn gets a one-click Undo Last Turn. A file changed since the turn asks first (the conflict list),
 // then goes ahead with force; afterwards the thread is opened again, and the button is an Undone badge.
 function setUndo(el) {

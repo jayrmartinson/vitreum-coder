@@ -1,4 +1,4 @@
-// workshop_snapshots.mjs — Time Machine: a per-turn snapshot of the files a turn changed, and Undo Last Turn
+// workshop_snapshots.mjs — Rewind: a per-turn snapshot of the files a turn changed, and Undo Last Turn
 // Part of the Workshop Lead; the program starts from workshop_lead.mjs (Dec 5, 2026).
 //
 // While a turn runs, applyChange (workshop_tools.mjs) calls recordTurnChange after every change that passed its checks.

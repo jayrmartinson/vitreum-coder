@@ -1,4 +1,4 @@
-// workshop_selftest_snapshots.mjs — 11. the self-test: Time Machine snapshots and Undo Last Turn (Dec 5, 2026)
+// workshop_selftest_snapshots.mjs — 11. the self-test: Rewind snapshots and Undo Last Turn (Dec 5, 2026)
 // Part of the Workshop Lead; the program starts from workshop_lead.mjs.
 // Every file here lives in a throwaway root on the temp drive, with its own fence and its own Archive: nothing in the Demo
 // (Program, Archive, Sessions) is read or written.

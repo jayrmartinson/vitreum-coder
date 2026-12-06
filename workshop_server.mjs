@@ -208,7 +208,7 @@ function startServer() {
           return json(200, { movedTo: deleteThread(b.id) });
         } catch (e) { return json(400, { error: e.message }); }
       }
-      // Time Machine (Dec 5, 2026; workshop_snapshots.mjs): Undo Last Turn puts back the files the thread's latest turn changed.
+      // Rewind (Dec 5, 2026; workshop_snapshots.mjs): Undo Last Turn puts back the files the thread's latest turn changed.
       // Never while a task runs; a file changed since the turn is a conflict (409) unless the page sends force: true
       if (req.method === "POST" && u.pathname === "/api/session/undo") {
         if (active) return json(409, { error: "A task is running right now; wait for it to finish (or stop it) before undoing." });

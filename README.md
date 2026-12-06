@@ -1,8 +1,8 @@
 # Vitreum
 
-A local AI coding workshop for your own PC. Paste a task, and a model running on your machine reads your code, makes
-careful archived edits inside a safety fence, runs your tests, and writes a report you can copy back. There's no cloud
-account and no telemetry, and it has **zero npm dependencies**: just Node.js and the files in this folder.
+A local AI coding workshop for your own PC — zero npm dependencies, no cloud account, and no telemetry. Just Node.js and the files in this folder.
+
+**New to local AI?** Double-click `Start Vitreum.bat` and the built-in **Setup Wizard** handles the hard part: it inspects your GPU and RAM, recommends a verified model for your hardware, installs the official `llama.cpp` engine if you don't have one, and downloads the exact model files with checksum verification.
 
 ![Vitreum — Laboratory theme](docs/screenshots/theme-laboratory.jpg)
 
@@ -20,43 +20,33 @@ account and no telemetry, and it has **zero npm dependencies**: just Node.js and
 </details>
 
 ## Features
-- **Your choice of brain:** llama.cpp (started and managed here), Ollama, LM Studio, or any OpenAI-compatible API.
-- **Setup wizard:** reads your GPUs and memory and recommends a model from a multi-tier catalog. Qwen4 35B-A3B (IQ4_XS on
-  one 24 GB card, Q6_K_XL across two) is the top pick; Qwen3.8, Qwen3 Coder, Gemma 4 and Devstral are there too.
-  It downloads only exact catalog files from Hugging Face, checks their checksums, and can install llama.cpp's official
-  release.
-- **Brain Profiles:** named brain setups, with an LCD readout and a knife switch to swap between them.
-- **Time Machine:** a snapshot of every turn, and **Undo Last Turn**.
-- **Visual diff cards:** each edit shown with line numbers and +/− counts, with a Raw view on every card.
-- **Looks and skin packs:** five built-in looks. Drop a CSS-only skin pack folder into `skins\` to add more (see
-  `skins\README.md`).
-- **Shareable setup bundles:** export your look, sampling, profiles and preset tuning as one JSON file. Bundles never
-  contain keys, paths or privacy rules.
-- **One-click Optimize:** benchmark and tune llama.cpp for your exact hardware with the bundled `inference-optimisation`
-  skill.
-- **Harnesses:** the built-in Coder, or Codex CLI, OpenCode, or Pi — with one-click in-app install for Codex CLI and Pi, routed to your local brain through a private loopback shim.
-- **13 languages.**
+- **Guided local setup:** The Setup Wizard detects your GPUs and system memory, recommends a model from a curated multi-tier catalog (led by Qwen4 35B-A3B, plus Qwen3.8, Qwen3 Coder, Gemma 4, and Devstral), downloads exact Hugging Face files with checksum checks, and installs official `llama.cpp` releases for you.
+- **Your choice of brain:** Managed `llama.cpp`, Ollama, LM Studio, or any OpenAI-compatible API — with named **Brain Profiles**, an LCD readout, and a knife switch to swap between them.
 - **Safety in code, not in the model:**
-  - Every file tool goes through a fence of allowed folders, and private folders are refused by name.
+  - Every file tool runs through a folder fence; private folders are refused by name.
   - There is no delete tool.
-  - Every edit is archived first and syntax-checked, and a failed check rolls the edit back.
-  - Tests run in Node's permission sandbox.
-
-## Requirements
-- Windows 10 or 11
-- Node.js 22 or newer (https://nodejs.org)
-- For local models: an NVIDIA GPU is recommended (the wizard also works with Ollama, LM Studio or an API)
+  - Every edit is archived first and syntax-checked, rolling back automatically if a check fails.
+  - Tests run inside Node's permission sandbox.
+- **Rewind:** Automatic per-turn file snapshots with one-click **Undo Last Turn** (non-destructive: current bytes are archived before restoring).
+- **Visual diff cards:** Every edit shown with line numbers, +/− counts, and a Raw view.
+- **Built-in GPU Optimizer:** Runs a quick local `llama.cpp` benchmark against your hardware, offers to auto-apply the winning settings, and summarizes next levers using the bundled [inference-optimisation skill](https://github.com/sybil-solutions/inference-optimisation-skill) by **0xSero / Sybil Solutions**.
+- **Coding harnesses:** Use the built-in Coder, or switch to **Codex CLI**, **Pi**, or **OpenCode** — with one-click in-app install for Codex CLI and Pi, routed directly to your local brain.
+- **Looks, skins & bundles:** Five built-in looks, CSS-only custom skin packs (`skins/`), 13 languages, and shareable JSON setup bundles (which never include keys, paths, or privacy rules).
 
 ## Quick start
-1. Download or clone this folder.
-2. Double-click **`Start Vitreum.bat`**.
-3. On the first run, the page opens on the setup wizard: pick a backend and a model, then press Finish.
+1. Install **Node.js 22+** from [nodejs.org](https://nodejs.org) (Windows 10 or 11; an NVIDIA GPU is recommended for local models, or connect Ollama, LM Studio, or an API).
+2. Download or clone this repository.
+3. Double-click **`Start Vitreum.bat`** (or run `npm start` / `node workshop_lead.mjs --open`).
+4. Follow the **Setup Wizard** to pick a backend and model, then click **Finish**.
 
-From a terminal you can also run `npm start` (or `node workshop_lead.mjs --open`). To run the self-test: `npm test`.
+To run the self-test suite (961 checks): `npm test`.
 
-Your settings live in `workshop_config.json`, which is created by the wizard and kept out of git by `.gitignore`.
-The Coder's rules are in `AGENTS.md`. Reusable task starters are in `prompt_cards.json`.
+Your settings live in `workshop_config.json` (created by the wizard and ignored by git). Coder rules live in `AGENTS.md`, and reusable task starters live in `prompt_cards.json`.
 
-## License
-MIT. See `LICENSE`. Fonts (SIL OFL 1.1) and the bundled skill (MIT) keep their own licenses; see
-`THIRD_PARTY_LICENSES.md`.
+## Privacy & network
+Vitreum runs locally, collects **zero telemetry**, and requires no account. Everything — threads, archives, Shelf memory, and config — stays in your local folder. Outbound network requests only happen when you explicitly ask Vitreum to download or check something (Hugging Face model files, official `llama.cpp` GitHub releases, npm when installing Codex CLI or Pi) or when you configure your own cloud API endpoint.
+
+## Credits & license
+- **License:** MIT — see `LICENSE`.
+- **Inference Optimisation Skill & Qwen4 tuning:** Bundled under the MIT License with credit to **0xSero / Sybil Solutions** ([sybil-solutions/inference-optimisation-skill](https://github.com/sybil-solutions/inference-optimisation-skill)).
+- **Fonts:** Geist & Instrument Serif (SIL OFL 1.1). See `THIRD_PARTY_LICENSES.md` for full third-party notices.
