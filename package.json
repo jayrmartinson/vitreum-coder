@@ -1,0 +1,23 @@
+{
+  "name": "vitreum",
+  "version": "1.0.0",
+  "description": "A local AI coding workshop: your own models, your own PC, a safety fence around your files.",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://github.com/jayrmartinson/vitreum-coder#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jayrmartinson/vitreum-coder.git"
+  },
+  "bugs": {
+    "url": "https://github.com/jayrmartinson/vitreum-coder/issues"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node workshop_lead.mjs --open",
+    "test": "node workshop_lead.mjs --self-test"
+  }
+}

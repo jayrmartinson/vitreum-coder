@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "t": "Run program test suite",
+      "x": "Run the Program's self-tests and tell me the result: how many passed, how many failed, and for each failure its name, the message, and the file and line it points at. Do not change any files."
+    },
+    {
+      "t": "Diff Archive vs. Program",
+      "x": "Compare the Program files with their most recent copies in Archive and show what changed in each as a diff. Read-only: do not change anything."
+    },
+    {
+      "t": "Inspect only: read & plan",
+      "x": "Inspect only. Read the files this touches, explain in plain words how it works today, then give me a numbered plan for the change. Do not edit anything yet."
+    },
+    {
+      "t": "Check syntax & report",
+      "x": "Run a syntax check (node --check) on every .mjs file in Program and list any file that fails, with the error and its line. Do not change any files."
+    },
+    {
+      "t": "Audit changed files",
+      "x": "List every file changed in this thread and where its original was archived. Re-check each one: does it pass a syntax check, and does the change match what was asked? Point out anything unfinished."
+    }
+  ]
+}

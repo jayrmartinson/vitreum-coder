@@ -1,0 +1,25 @@
+{
+  "name": "Amber CRT",
+  "author": "Vitreum",
+  "description": "Warm amber phosphor on a near-black glass, with faint scanlines. Pure CSS: no pictures, no outside addresses.",
+  "baseTheme": "terminal",
+  "vars": {
+    "--c-bg": "#0a0703",
+    "--c-surface": "#0f0a04",
+    "--c-surface2": "#151007",
+    "--c-code": "#070502",
+    "--c-text": "#ffb547",
+    "--c-muted": "#b87a26",
+    "--c-line": "#4a3112",
+    "--c-accent": "#ffd27a",
+    "--c-on-accent": "#0a0703",
+    "--c-ok": "#ffc14d",
+    "--c-warn": "#ff9a2e",
+    "--c-danger": "#ff5a3c",
+    "--c-led": "#ffb547",
+    "--c-led-off": "#2b1c09",
+    "--c-track": "#1e1407",
+    "--c-shade": "rgba(0, 0, 0, .6)"
+  },
+  "swatches": ["#0a0703", "#4a3112", "#ffb547", "#ffd27a"]
+}

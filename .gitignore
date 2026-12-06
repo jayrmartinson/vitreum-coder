@@ -1,0 +1,25 @@
+# your own settings and history (never commit these)
+workshop_config.json
+workshop_config.bak.json
+AGENTS.bak.md
+Sessions/
+Shelf/
+Index/
+inbox/
+
+# engines, downloads and benchmark runs
+llama-cpp*/
+bin/
+opt-runs*/
+Archive/
+*.gguf
+*.part
+
+# logs and launcher state
+*.log
+last_brain_*
+
+# editors and OS
+node_modules/
+.DS_Store
+Thumbs.db
