@@ -7,7 +7,7 @@ rem     a fresh install starts none, and the page opens on the setup wizard
 rem  3. opens the page. Closing this window (or pressing a key in it) stops the Lead, and the brain only if it was started here.
 rem It never stops other programs: nothing here looks up or kills processes by port.
 setlocal
-title Vitreum
+title Vitreum - Local Engine (Keep Open)
 cd /d "%~dp0"
 
 set "NODE_EXE="
@@ -38,7 +38,19 @@ if "%RC%"=="1" echo.
 if "%RC%"=="1" echo The brain did not start - see the lines above. The page opens anyway, so you can fix it in Settings.
 
 echo.
-echo Starting Vitreum on this PC...
+echo ================================================================
+echo   VITREUM - Local Engine Window
+echo ================================================================
+echo   What is this?   This window runs Vitreum on your own PC.
+echo                   Nothing is sent to the cloud.
+echo.
+echo   Keep it open    Minimize it while you work. Closing this
+echo                   window cleanly stops Vitreum and your model.
+echo.
+echo   Live status     Startup info and any errors appear below.
+echo ================================================================
+echo.
+echo Starting Vitreum in your browser...
 "%NODE_EXE%" --no-warnings workshop_lead.mjs --open %OWNED%
 exit /b %errorlevel%
 

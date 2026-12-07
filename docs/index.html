@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vitreum — Local AI Coding Workshop</title>
+  <meta name="description" content="A free, local AI coding workshop for Windows. Built-in Setup Wizard, automatic hardware sizing, folder-fenced safety, and zero telemetry.">
+  <style>
+    :root {
+      --bg: #0b0f18;
+      --bg-card: #121826;
+      --bg-card-2: #161e2e;
+      --border: rgba(206, 158, 86, 0.24);
+      --border-soft: rgba(255, 255, 255, 0.08);
+      --text: #eef1f7;
+      --muted: #9aa6bc;
+      --amber: #f5b342;
+      --amber-bright: #f8cc70;
+      --brass: #ce9e56;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background:
+        radial-gradient(900px 480px at 50% -120px, rgba(245, 179, 66, 0.14), transparent 65%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--amber-bright); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 24px 20px 64px; }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 0 36px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      font-size: 1.1rem;
+      letter-spacing: 0.02em;
+      color: var(--text);
+    }
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--amber-bright);
+      background: rgba(245, 179, 66, 0.12);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .nav-link {
+      font-size: 0.92rem;
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-soft);
+    }
+    .nav-link:hover { color: var(--text); border-color: var(--border); text-decoration: none; }
+
+    .hero {
+      text-align: center;
+      padding: 28px 16px 40px;
+      background: linear-gradient(180deg, rgba(22, 30, 44, 0.72), rgba(14, 19, 30, 0.72));
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .hero h1 {
+      margin: 0 auto 14px;
+      max-width: 700px;
+      font-size: clamp(2rem, 4.5vw, 3rem);
+      line-height: 1.12;
+      letter-spacing: -0.02em;
+    }
+    .hero p.lead {
+      margin: 0 auto 28px;
+      max-width: 600px;
+      color: var(--muted);
+      font-size: 1.1rem;
+    }
+    .cta-row {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      background: linear-gradient(180deg, var(--amber-bright), var(--amber));
+      color: #141008;
+      font-weight: 700;
+      font-size: 1.08rem;
+      padding: 15px 30px;
+      border-radius: 12px;
+      box-shadow: 0 10px 28px rgba(245, 179, 66, 0.28);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 14px 34px rgba(245, 179, 66, 0.38);
+      text-decoration: none;
+    }
+    .meta {
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+    .meta a { color: var(--muted); text-decoration: underline; }
+    .meta a:hover { color: var(--amber-bright); }
+    .smartscreen {
+      margin: 16px auto 0;
+      max-width: 560px;
+      font-size: 0.83rem;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+    .smartscreen strong { color: var(--text); }
+
+    h2.sec-title {
+      margin: 48px 0 18px;
+      font-size: 1.35rem;
+      letter-spacing: -0.01em;
+    }
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+    }
+    .step, .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: rgba(245, 179, 66, 0.14);
+      border: 1px solid var(--border);
+      color: var(--amber-bright);
+      font-weight: 700;
+      font-size: 0.9rem;
+      margin-bottom: 10px;
+    }
+    .step h3, .card h3 {
+      margin: 0 0 6px;
+      font-size: 1.02rem;
+    }
+    .step p, .card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.93rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+
+    footer {
+      margin-top: 56px;
+      padding-top: 22px;
+      border-top: 1px solid var(--border-soft);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="4" y="4" width="56" height="56" rx="13" fill="#131a28" stroke="#ce9e56" stroke-width="3"/>
+          <path d="M18 20 L32 47 L46 20" fill="none" stroke="#f8cc70" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Vitreum</span>
+        <span class="badge">v1.0.1</span>
+      </div>
+      <a class="nav-link" href="https://github.com/jayrmartinson/vitreum-coder">View Source on GitHub</a>
+    </header>
+
+    <section class="hero">
+      <h1>Local AI coding, without the terminal setup.</h1>
+      <p class="lead">
+        A free, open-source coding workshop that runs on your own PC. No cloud account, no telemetry, and no developer tools to install first.
+      </p>
+
+      <div class="cta-row">
+        <a class="btn-primary" href="https://github.com/jayrmartinson/vitreum-coder/releases/download/v1.0.1/Vitreum-Setup-1.0.1.exe">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          Download Vitreum for Windows
+        </a>
+        <div class="meta">
+          Windows 10 / 11 (64-bit) &middot; 33.6 MB Installer &middot; Free &amp; MIT Open Source<br>
+          Prefer no installer? <a href="https://github.com/jayrmartinson/vitreum-coder/releases/download/v1.0.1/Vitreum-v1.0.1-win-x64.zip">Download Portable Zip (47 MB)</a>
+          &middot; <a href="https://github.com/jayrmartinson/vitreum-coder/releases">All Releases</a>
+        </div>
+      </div>
+
+      <div class="smartscreen">
+        <strong>First-run note:</strong> Because Vitreum is a free, unsigned indie app, Windows Defender SmartScreen may ask before running the installer. Click <strong>More info &rarr; Run anyway</strong> to continue.
+      </div>
+    </section>
+
+    <h2 class="sec-title">Up and running in 3 steps</h2>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <h3>Install</h3>
+        <p>Run <code>Vitreum-Setup-1.0.1.exe</code>. Everything needed is bundled inside — no admin password or Node.js install required — and a Vitreum icon is placed on your Desktop.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <h3>Follow the Setup Wizard</h3>
+        <p>Vitreum checks your GPU and RAM, recommends a verified model for your PC, and downloads <code>llama.cpp</code> + the model for you — or connects to Ollama, LM Studio, or an API.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <h3>Start building</h3>
+        <p>Next time, just double-click the Vitreum Desktop icon to start your local model and open straight to your workbench.</p>
+      </div>
+    </div>
+
+    <h2 class="sec-title">Built for safe local coding</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>Safety in code, not in the model</h3>
+        <p>Every file tool runs through a folder fence with private folders refused by name. There is no delete tool, every edit is archived and syntax-checked, and tests run sandboxed.</p>
+      </div>
+      <div class="card">
+        <h3>Rewind</h3>
+        <p>Automatic per-turn file snapshots with one-click <strong>Undo Last Turn</strong>, archiving current bytes before restoring so you can experiment without fear.</p>
+      </div>
+      <div class="card">
+        <h3>One-click GPU Optimizer</h3>
+        <p>Benchmarks <code>llama.cpp</code> on your hardware, offers to apply the fastest settings automatically, and uses the bundled inference-optimisation skill.</p>
+      </div>
+      <div class="card">
+        <h3>Brain Profiles &amp; Visual Diffs</h3>
+        <p>Swap between saved models cleanly with the knife switch and LCD readout, and review every code edit with line-numbered visual diff cards.</p>
+      </div>
+      <div class="card">
+        <h3>Flexible Coding Harnesses</h3>
+        <p>Use the built-in Coder, or switch to Codex CLI, Pi, or OpenCode — with one-click in-app install for Codex CLI and Pi routed to your local brain.</p>
+      </div>
+      <div class="card">
+        <h3>100% Local &amp; Private</h3>
+        <p>Zero telemetry, zero accounts, zero npm runtime dependencies, 13 languages, and 961 passing self-tests. Your threads and files stay on your PC.</p>
+      </div>
+    </div>
+
+    <footer>
+      <div>Vitreum &middot; MIT License &middot; Built by Jay Martinson</div>
+      <div>
+        Includes <a href="https://github.com/sybil-solutions/inference-optimisation-skill">inference-optimisation skill</a> by 0xSero / Sybil Solutions (MIT)
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
