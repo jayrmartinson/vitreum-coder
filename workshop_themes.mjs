@@ -191,6 +191,9 @@ const CSS_THEMES = String.raw`
 
 /* ---- Phosphor Terminal: square, monospace, no shadows ---- */
 :root[data-theme=terminal] *,:root[data-theme=terminal] *::before,:root[data-theme=terminal] *::after{border-radius:0!important;box-shadow:none!important}
+/* the one shadow Phosphor keeps (Dec 8, 2026): the staged brain swap's pulsing ring around the switch (workshop_page_css_plate.mjs,
+   .breaker.swap-armed::after) is drawn with box-shadow, so the flat rule above wiped it. Amber ring, amber and phosphor halo */
+:root[data-theme=terminal] .breaker.swap-armed::after{box-shadow:0 0 0 2px var(--c-accent),0 0 14px 3px rgba(255,176,0,.8),0 0 30px 8px rgba(57,255,106,.4)!important}
 :root[data-theme=terminal] body{font-family:var(--mono)}
 :root[data-theme=terminal] :is(.brand,#hero h1){letter-spacing:.04em;text-transform:uppercase}
 :root[data-theme=terminal] :is(.send,.deckbtns .primary){background:var(--c-accent);color:var(--c-on-accent)}

@@ -21,6 +21,12 @@ import { SCRIPT_MEMORY } from "./workshop_page_script_memory.mjs";
 import { SCRIPT_DIFF } from "./workshop_page_script_diff.mjs";     // visual diff cards (Pass B), before the deck that uses them
 import { SCRIPT_DECK } from "./workshop_page_script_deck.mjs";
 import { SCRIPT_BRAIN } from "./workshop_page_script_brain.mjs";
+import { PROJECTS_MARKUP, SCRIPT_PROJECTS } from "./workshop_page_script_projects.mjs";   // Multi-Project Workspaces (Dec 7, 2026)
+import { CSS_PROJECTS } from "./workshop_page_css_projects.mjs";
+import { SCRIPT_MODELS } from "./workshop_page_script_models.mjs";            // Settings → General → Coder Models (Dec 7, 2026)
+import { CSS_MODELS } from "./workshop_page_css_models.mjs";
+import { SCRIPT_MODAL } from "./workshop_page_script_modal.mjs";              // vConfirm / vPrompt / vAlert (Dec 8, 2026)
+import { CSS_MODAL } from "./workshop_page_css_modal.mjs";
 
 // ======================================================================================================================
 // 9. THE PAGE
@@ -34,7 +40,7 @@ const PAGE_MARKUP = String.raw`</style><style id="palCss">/*__PALETTE__*/</style
 <div class="tcard" id="tcard" role="group" aria-label="Thread"></div>
 <div class="lib" id="lib" role="dialog" aria-modal="true" aria-labelledby="libTitle" hidden>
   <div class="libpanel">
-    <header class="libhead"><h2 id="libTitle" data-i18n="lib.title">Workshop Library</h2><input id="libSearch" type="search" placeholder="Search every thread" aria-label="Search every thread" data-i18n-ph="lib.search" data-i18n-aria="lib.search"><div class="libtabs" id="libTabs" role="group" aria-label="Show"><button type="button" data-f="all" aria-pressed="true" data-i18n="lib.all">All</button><button type="button" data-f="pinned" aria-pressed="false" data-i18n="lib.pinned">Pinned</button><button type="button" data-f="marked" aria-pressed="false" data-i18n="lib.marked">Bookmarked</button></div><button type="button" class="libx" id="libClose" aria-label="Close the Library" data-i18n-aria="lib.close">×</button></header>
+    <header class="libhead"><h2 id="libTitle" data-i18n="lib.title">Workshop Library</h2><span class="libproj"><select id="libProjSelect" aria-label="Project" data-i18n-aria="lib.project"></select><button type="button" id="libNewProj" data-i18n="lib.newProj">+ New Project</button><button type="button" id="libRenProj" disabled data-i18n="shelf.rename">Rename</button><button type="button" id="libRemProj" disabled data-i18n="lib.remProj">Remove…</button><span class="libprojmsg" id="libProjMsg" role="status"></span></span><input id="libSearch" type="search" placeholder="Search every thread" aria-label="Search every thread" data-i18n-ph="lib.search" data-i18n-aria="lib.search"><div class="libtabs" id="libTabs" role="group" aria-label="Show"><button type="button" data-f="all" aria-pressed="true" data-i18n="lib.all">All</button><button type="button" data-f="pinned" aria-pressed="false" data-i18n="lib.pinned">Pinned</button><button type="button" data-f="marked" aria-pressed="false" data-i18n="lib.marked">Bookmarked</button></div><button type="button" class="libx" id="libClose" aria-label="Close the Library" data-i18n-aria="lib.close">×</button></header>
     <div class="liblist" id="libList"></div>
     <footer class="libfoot"><span data-i18n="lib.keptIn">Kept in</span><span class="libpath" id="libPath"></span><button type="button" id="libCopy" data-i18n="lib.copyPath">Copy path</button><span class="grow2"></span><span id="libShown"></span></footer>
   </div>
@@ -72,7 +78,7 @@ const PAGE_MARKUP = String.raw`</style><style id="palCss">/*__PALETTE__*/</style
   <span class="lstack"><button id="setBtn" type="button" class="iconbtn" aria-label="Settings" title="Settings" aria-haspopup="dialog" data-i18n-aria="set.open" data-i18n-title="set.open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
     <button id="sideBtn" type="button" class="iconbtn" aria-label="Hide the thread list" aria-expanded="true" title="Hide / show the thread list" data-i18n-title="header.sideToggle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path></svg></button></span>
   <span class="tblock"><span class="brand" title="__WORKSPACE_NAME__">__WORKSPACE_NAME__</span>
-    <span id="sbBadge" class="tape" title="Test sandbox" data-i18n-title="header.sandbox">SANDBOX …</span><span id="hBadge" class="tape ext" hidden></span></span>
+    <span id="sbBadge" class="tape" title="Test sandbox" data-i18n-title="header.sandbox">SANDBOX …</span><span id="projBadge" class="tape projpill" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false" aria-controls="projPop" title="Project" hidden><span class="projname" id="projName">Project</span><i class="projchev" aria-hidden="true">▾</i></span><span id="hBadge" class="tape ext" hidden></span></span>
   <div class="chassis" id="lamp">
     <span class="tubes" id="tubes" aria-hidden="true"><i class="tube" style="--i:0"></i><i class="tube" style="--i:1"></i><i class="tube" style="--i:2"></i><i class="tube" style="--i:3"></i><i class="tube" style="--i:4"></i><i class="tube" style="--i:5"></i></span>
     <div class="lcd" id="lcd" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false" aria-controls="brainPop" aria-label="Coder"><i class="lcdimg"></i><div class="lcdglass"><span class="lcdl" id="lcd1" data-i18n="lcd.line">CODER</span><span class="lcdl" id="model">checking...</span></div><i class="lcdchev" aria-hidden="true"></i></div>
@@ -169,7 +175,7 @@ const PAGE_MARKUP = String.raw`</style><style id="palCss">/*__PALETTE__*/</style
 
 const PAGE_TAIL = "</script></body></html>";
 // the order matters: every style before the markup (</style> opens the markup), every script part inside the one <script>
-const PAGE = [PAGE_HEAD, CSS_PLATE, CSS_SHELF, CSS_BENCH, CSS_COMPOSER, CSS_DIALOGS, CSS_THEMES, PAGE_MARKUP, PAGE_DIALOGS, SCRIPT_CORE, SCRIPT_SHELF, SCRIPT_MEMORY, SCRIPT_DIFF, SCRIPT_DECK, SCRIPT_BRAIN, SCRIPT_PALETTE_KIT, SCRIPT_SETTINGS, SCRIPT_PALETTE, SCRIPT_ADVANCED, SCRIPT_WIZARD, SCRIPT_WIZARD_MODELS, SCRIPT_WIZARD_STEPS, SCRIPT_WIZARD_GUIDE, PAGE_TAIL].join("\n");
+const PAGE = [PAGE_HEAD, CSS_PLATE, CSS_SHELF, CSS_BENCH, CSS_COMPOSER, CSS_DIALOGS, CSS_THEMES, CSS_PROJECTS, CSS_MODELS, CSS_MODAL, PAGE_MARKUP, PAGE_DIALOGS, PROJECTS_MARKUP, SCRIPT_CORE, SCRIPT_SHELF, SCRIPT_MEMORY, SCRIPT_MODAL, SCRIPT_DIFF, SCRIPT_DECK, SCRIPT_BRAIN, SCRIPT_PROJECTS, SCRIPT_PALETTE_KIT, SCRIPT_SETTINGS, SCRIPT_PALETTE, SCRIPT_ADVANCED, SCRIPT_MODELS, SCRIPT_WIZARD, SCRIPT_WIZARD_MODELS, SCRIPT_WIZARD_STEPS, SCRIPT_WIZARD_GUIDE, PAGE_TAIL].join("\n");
 
 // The page as it is sent: the page token, the local fonts, the words in the settings' language (workshop_i18n.mjs, as
 // escaped JSON), then the names from the settings (HTML-escaped).

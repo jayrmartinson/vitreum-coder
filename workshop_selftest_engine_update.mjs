@@ -194,7 +194,7 @@ async function engineUpdateTests(check) {
       const t = (k, v) => String(en[k] ?? k).replace(/\{(\w+)\}/g, (m, n) => (v && v[n] !== undefined ? String(v[n]) : m));
       const msg = (id, text, kind) => { $(id).textContent = text || ""; $(id).className = kind || ""; };
       const postJson = async (p) => { asked.push(p); during.push({ text: $("aEngineOut").textContent, check: $("aEngineCheck").disabled, upd: $("aEngineUpdate").disabled }); const a = answers[p]; if (a instanceof Error) throw a; return a; };
-      new Function("$", "t", "msg", "postJson", "confirm", "setDraft", "SET", code)($, t, msg, postJson, (q) => { confirms.push(q); return yes; }, draft, SET);
+      new Function("$", "t", "msg", "postJson", "vConfirm", "setDraft", "SET", code)($, t, msg, postJson, async (q) => { confirms.push(q.message); return yes; }, draft, SET);   // the page's own dialog (Dec 8, 2026)
       return { $, asked, confirms, during, draft, SET };
     };
     const chk = { ok: true, installed: { ok: true, build: "b6100" }, latestTag: TAG, assetName: ASSET, assetSize: 52428800, upToDate: false, targetDir: "C:\\Eng", brainRunning: true };
@@ -224,7 +224,7 @@ async function engineUpdateTests(check) {
     const loc = path.join(HERE, "locales"), keys = Object.keys(en).filter((k) => k.startsWith("adv.engine"));
     const ph = (s) => (String(s).match(/\{\w+\}/g) || []).sort().join();
     const missing = readdirSync(loc).filter((f) => f.endsWith(".json")).flatMap((f) => { const d = JSON.parse(readFileSync(path.join(loc, f), "utf8").replace(/^\uFEFF/, "")); return keys.filter((k) => typeof d[k] !== "string" || !d[k] || ph(d[k]) !== ph(en[k])).map((k) => `${f}:${k}`); });
-    check(`engine update: all ${keys.length} adv.engine* words are in all 13 language files with the same {placeholders}`, keys.length === 19 && readdirSync(loc).filter((f) => f.endsWith(".json")).length === 13 && !missing.length, missing.join(", "));
+    check(`engine update: all ${keys.length} adv.engine* words are in all 13 language files with the same {placeholders}`, keys.length === 20 && readdirSync(loc).filter((f) => f.endsWith(".json")).length === 13 && !missing.length, missing.join(", "));
   } finally { try { rmSync(tmp, { recursive: true, force: true }); } catch {} }
 }
 

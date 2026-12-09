@@ -1,6 +1,6 @@
 // workshop_window.mjs — 5b. keeping the Coder's window in bounds: budgets, pruning, sliding turns onto the Thread Desk, the system prompt
 // Part of the Workshop Lead; the program starts from workshop_lead.mjs (split from one file on Nov 20, 2026).
-import { DESK_MAX_TOKENS, INDEX_LINES, KEEP_TOOL_RESULTS, MAX_ROUNDS_BUILD, MAX_ROUNDS_INSPECT, MAX_TOKENS, READ_MAX_LINES, ROOT_PREFIX_FWD_RE, ROOT_PREFIX_RE, SLIDE_TO, W, WORKSHOP } from "./workshop_consts.mjs";
+import { DESK_MAX_TOKENS, INDEX_LINES, KEEP_TOOL_RESULTS, MAX_ROUNDS_BUILD, MAX_ROUNDS_INSPECT, MAX_TOKENS, outputBudgetOf, READ_MAX_LINES, ROOT_PREFIX_FWD_RE, ROOT_PREFIX_RE, SLIDE_TO, W, WORKSHOP } from "./workshop_consts.mjs";
 import { rel } from "./workshop_fence.mjs";
 import { cut, estTokens, nice, redact, tail } from "./workshop_helpers.mjs";
 import { autoTitle } from "./workshop_run.mjs";
@@ -8,11 +8,15 @@ import { CONFIG, DEMO, OWNER, PROGRAM } from "./workshop_consts.mjs";
 // who the Coder works for: the owner's name from the settings, or "the user" (as in workshop_run.mjs)
 const WHO = OWNER === "you" ? "the user" : OWNER, WHO_CAP = WHO.charAt(0).toUpperCase() + WHO.slice(1), WHOSE = OWNER === "you" ? "the user's" : `${OWNER}'s`;
 import { genericSystemPrompt } from "./workshop_prompt_generic.mjs";
+import { projectSystemPrompt } from "./workshop_prompt_project.mjs";
+import { activeProject } from "./workshop_projects.mjs";
+import { withNotes } from "./workshop_compact.mjs";
 
 // ======================================================================================================================
 // 5b. KEEPING THE CODER'S WINDOW IN BOUNDS (Nov 18 evening)
 // ======================================================================================================================
-// promptBudget = the Coder's real window (n_ctx from /props) minus room for its answer (MAX_TOKENS). Before every request:
+// promptBudget = the Coder's real window (n_ctx from /props) minus room for its answer (outputBudgetOf(n_ctx), a quarter of
+// the window up to MAX_TOKENS: workshop_consts.mjs; Dec 8, 2026, it was always MAX_TOKENS). Before every request:
 //   72% -> Tier 1: one sweep stubs tool outputs older than the last 4 tool results, and older than the last 2 if the
 //          window is still over 72% (edit confirmations and the user's words stay)
 //   82% -> Tier 2: whole finished turns slide out of the window (down to 48%); a quick no-tools pass folds them into the
@@ -22,7 +26,14 @@ import { genericSystemPrompt } from "./workshop_prompt_generic.mjs";
 // 3.2 characters per token for whatever was added since. The full conversation is kept word for word on disk
 // (Sessions\<id>.record.jsonl, append-only); `messages` is only the window the Coder sees.
 const roundsFor = (mode) => (mode === "build" ? MAX_ROUNDS_BUILD : MAX_ROUNDS_INSPECT);
-const promptBudgetOf = (nCtx) => Math.max(8000, (Number(nCtx) || 32768) - MAX_TOKENS);
+// the prompt's share of a known window: n_ctx minus the answer room (2,048 at least from 4k up; below 4k simply the rest, so
+// prompt + answer never pass the window). An unknown window stays as before: 32k assumed, less the full MAX_TOKENS (16,384),
+// matching the full MAX_TOKENS a request then asks for
+const promptBudgetOf = (nCtx) => {
+  const n = Number(nCtx);
+  if (!(n > 0)) return 32768 - MAX_TOKENS;
+  return n >= 4096 ? Math.max(2048, n - outputBudgetOf(n)) : n - outputBudgetOf(n);
+};
 const charsOf = (msgs) => msgs.reduce((n, m) => n + String(m.content ?? "").length + (m.reasoning_content ? String(m.reasoning_content).length : 0) + (m.tool_calls ? JSON.stringify(m.tool_calls).length : 0) + 24, 0);
 const pctOf = (est, B) => Math.round((100 * est) / B);
 const REPEAT_MSG = "Already ran this exact call with no file changes since. Either apply your edit or write your Lead Report.";
@@ -53,7 +64,7 @@ function stripDeskMessages(msgs, thread) {
 // follow-up number, Thread Desk) on the user's latest message only. The header is fixed for the whole turn, so the Coder's
 // prompt cache stays valid from round to round; it is never stored in the thread.
 function assemble(messages, ctx) {
-  return messages.map((m) => {
+  const out = messages.map((m) => {
     const o = { role: m.role, content: m.content ?? "" };
     if (m.reasoning_content) o.reasoning_content = m.reasoning_content;
     if (m.tool_calls) o.tool_calls = m.tool_calls;
@@ -61,6 +72,7 @@ function assemble(messages, ctx) {
     if (m === ctx.userMsg && ctx.header) o.content = `${ctx.header}\n\n${o.content}`;
     return o;
   });
+  return ctx.compact && ctx.notes ? withNotes(out, ctx.notes.formatBlock()) : out;   // Compact Mode: Verified Notes, request only
 }
 function estimatePrompt(ctx, out) {
   const c = charsOf(out) + (ctx.toolChars || 0);
@@ -273,7 +285,7 @@ function readTurn(thread, args, ctx) {
 }
 
 // the Shelf copy of a thread: top-level Workshop\Shelf\20_session_<id>.md (the Shelf index reads Shelf/*.md only)
-const summaryPath = (id) => W.join(WORKSHOP, "Shelf", `20_session_${id}.md`);
+const summaryPath = (id) => W.join(activeProject().shelfDir, `20_session_${id}.md`);   // a project (Dec 7, 2026): its own Shelf\
 function conciseReport(r) {
   const parts = String(r || "").split(/^(?=##\s)/m);
   const pick = parts.filter((p) => /^##\s*(1|4)\./.test(p)).map((p) => cut(p.trim(), 1400));
@@ -310,6 +322,9 @@ function sessionSummary(thread) {
 
 // the system prompt: the generic words (workshop_prompt_generic.mjs) with this install's own paths and no names
 function systemPrompt(mode, agents, c = CONFIG) {
+  const p = activeProject();                                                      // a project other than the Demo: its own words
+  if (!p.isHouse) return projectSystemPrompt(mode, agents, p, { readMax: READ_MAX_LINES, rounds: roundsFor(mode) });
   return genericSystemPrompt(mode, agents, { root: c.root || DEMO, code: c.folders.code, app: c.folders.app, archive: c.folders.archive, readMax: READ_MAX_LINES, rounds: roundsFor(mode) });
 }
-export { BLOCK_STREAK, FOLD_PROMPT, RECALL_MARK, REPEAT_MSG, RUN_TEST_HINT, TRACKED, WITHDRAW_STREAK, assemble, callKey, charsOf, deskText, estimatePrompt, hardRedirect, pctOf, promptBudgetOf, pruneBatch, readTurn, roundsFor, sessionSummary, shouldExportToShelf, slideTurns, smallArgs, stripDeskMessages, summaryPath, systemPrompt, turnHeader };
+
+export { BLOCK_STREAK, FOLD_PROMPT, RECALL_MARK, REPEAT_MSG, RUN_TEST_HINT, TRACKED, WITHDRAW_STREAK, assemble, callKey, charsOf, deskText, estimatePrompt, hardRedirect, outputBudgetOf, pctOf, promptBudgetOf, pruneBatch, readTurn, roundsFor, sessionSummary, shouldExportToShelf, slideTurns, smallArgs, stripDeskMessages, summaryPath, systemPrompt, turnHeader };

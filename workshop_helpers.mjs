@@ -5,7 +5,8 @@ import path from "node:path";
 import os from "node:os";
 import { execFile } from "node:child_process";
 import { pathToFileURL } from "node:url";
-import { ARCHIVE, CONFIG, IS_WIN, PROGRAM, W, WORKSHOP_FWD, WORKSHOP_MEM } from "./workshop_consts.mjs";
+import { CONFIG, IS_WIN, PROGRAM, W } from "./workshop_consts.mjs";
+import { activeProject } from "./workshop_projects.mjs";
 
 // ======================================================================================================================
 // 2. SMALL HELPERS
@@ -38,6 +39,9 @@ function recallMissing() {
   if (!recallAvailable()) return `the memory librarian is not installed (${LIBRARIAN} and ${ROOMS})`;
   return null;
 }
+// a project switch lets go of the librarian: it is stopped, and the next search loads it again (Node keeps one copy of the
+// module itself; each search names the active project's folder and index)
+function resetLib() { try { LIB?.stopLibrarian?.(); } catch {} LIB = null; }
 async function lib() { if (!LIB) LIB = await import(IS_WIN ? pathToFileURL(LIBRARIAN).href : new URL(`../${CONFIG.folders.code}/librarian.mjs`, import.meta.url).href); return LIB; }
 
 // one Shelf search at a time; the librarian (and reranker) are stopped straight after, so both cards are free again
@@ -47,12 +51,12 @@ function withRecallLock(fn) {
   recallChain = run.catch(() => {});
   return run;
 }
-function recallShelf(query) {
+function recallShelf(query, results = 5) {                                      // results: 2 in Compact Mode (workshop_compact.mjs)
   return withRecallLock(async () => {
     const missing = recallMissing();
     if (missing) throw new Error(missing);
     const L = await lib();
-    try { return String(await L.searchMemory(roomsCfg(), WORKSHOP_FWD, WORKSHOP_MEM, String(query).slice(0, 600), 5)); }
+    try { return String(await L.searchMemory(roomsCfg(), activeProject().memConfig.base, activeProject().memConfig.mem, String(query).slice(0, 600), results)); }
     finally { try { L.stopLibrarian(); } catch {} }
   });
 }
@@ -82,7 +86,7 @@ async function precheckNew(abs, content) {                                      
 
 function archiveCopy(abs) {
   const d = new Date();
-  const dir = W.join(ARCHIVE, `${dayOf(d)}-workshop`);
+  const dir = W.join(activeProject().archiveDir, `${dayOf(d)}-workshop`);            // the Demo: Archive\ (a project: its own)
   mkdirSync(dir, { recursive: true });
   let dest = W.join(dir, `${hms(d)}-${W.basename(abs)}`), k = 2;
   while (existsSync(dest)) dest = W.join(dir, `${hms(d)}-${k++}-${W.basename(abs)}`);
@@ -140,4 +144,4 @@ function unifiedDiff(a, b, name, ctxN = 3) {
   return { text: lines.join("\n"), added, removed };
 }
 
-export { LIB, recallAvailable, recallMissing, archiveCopy, cardsIn, cut, dayOf, estTokens, fmtSize, headTail, hms, isBinary, lib, nice, nodeCheck, precheckNew, recallShelf, redact, restore, tail, unifiedDiff, withRecallLock, roomsCfg };
+export { LIB, recallAvailable, recallMissing, resetLib, archiveCopy, cardsIn, cut, dayOf, estTokens, fmtSize, headTail, hms, isBinary, lib, nice, nodeCheck, precheckNew, recallShelf, redact, restore, tail, unifiedDiff, withRecallLock, roomsCfg };

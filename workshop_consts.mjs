@@ -28,7 +28,11 @@ const ROOT_PREFIX_FWD_RE = new RegExp("^" + escRx(DEMO.replace(/\\/g, "/")) + "/
 const OWNER = CONFIG.ownerName || "you";
 const MAX_ROUNDS_BUILD = 24;                   // tool rounds per turn, by mode
 const MAX_ROUNDS_INSPECT = 16;
-const MAX_TOKENS = 16384;                      // room kept for the Coder's answer; promptBudget = n_ctx - MAX_TOKENS
+const MAX_TOKENS = 16384;                      // the most room kept for the Coder's answer (64k windows and up)
+// the Coder's answer room by its real window n_ctx (Dec 8, 2026): a quarter of it, 1,024 at least, MAX_TOKENS at most, never
+// more than half of a tiny window; promptBudget = n_ctx - this (workshop_window.mjs), and every Coder request asks for it as
+// max_tokens (workshop_coder.mjs), so the two always add up to the window. An unknown window counts as 32k here.
+const outputBudgetOf = (nCtx) => { const n = Number(nCtx) > 0 ? Number(nCtx) : 32768; return Math.min(MAX_TOKENS, Math.max(1024, Math.floor(n / 4)), Math.floor(n / 2)); };
 const PRUNE_AT = 0.72, SLIDE_AT = 0.82, SLIDE_TO = 0.48, WRAP_AT = 0.88, FORCE_AT = 0.93;   // shares of promptBudget
 const KEEP_TOOL_RESULTS = 4;                   // Tier 1 keeps the last 4 tool results whole (counted one by one, not by round:
 const KEEP_TOOL_RESULTS_MIN = 2;               // the Coder fires 3-7 calls a round), and down to the last 2 if still over 72%
@@ -41,4 +45,4 @@ const IS_WIN = process.platform === "win32";
 const BRAIN_OWNED = process.argv.includes("--brain-owned");
 const TOKEN = crypto.randomBytes(24).toString("hex");
 
-export { ARCHIVE, BRAIN, BRAIN_OWNED, BRAIN_PORT, CONFIG, DESK_MAX_TOKENS, FORCE_AT, DEMO, HOUSE_CHECK_LOW, INDEX_LINES, IS_WIN, KEEP_TOOL_RESULTS, KEEP_TOOL_RESULTS_MIN, MAX_ROUNDS_BUILD, MAX_ROUNDS_INSPECT, MAX_TOKENS, OUT_CAP, OWNER, PORT, PROGRAM, PROGRAM_TESTS_LOW, PRUNE_AT, READ_MAX_CHARS, READ_MAX_LINES, ROOT_PREFIX_FWD_RE, ROOT_PREFIX_RE, SESSIONS, SLIDE_AT, SLIDE_TO, TOKEN, TOOL_MSG_CAP, W, WORKSHOP, WORKSHOP_FWD, WORKSHOP_MEM, WORKSHOP_TESTS_LOW, WRAP_AT };
+export { ARCHIVE, BRAIN, BRAIN_OWNED, BRAIN_PORT, CONFIG, DESK_MAX_TOKENS, FORCE_AT, DEMO, HOUSE_CHECK_LOW, INDEX_LINES, IS_WIN, KEEP_TOOL_RESULTS, KEEP_TOOL_RESULTS_MIN, MAX_ROUNDS_BUILD, MAX_ROUNDS_INSPECT, MAX_TOKENS, OUT_CAP, outputBudgetOf, OWNER, PORT, PROGRAM, PROGRAM_TESTS_LOW, PRUNE_AT, READ_MAX_CHARS, READ_MAX_LINES, ROOT_PREFIX_FWD_RE, ROOT_PREFIX_RE, SESSIONS, SLIDE_AT, SLIDE_TO, TOKEN, TOOL_MSG_CAP, W, WORKSHOP, WORKSHOP_FWD, WORKSHOP_MEM, WORKSHOP_TESTS_LOW, WRAP_AT };

@@ -111,7 +111,7 @@ function sampling(v, where) {
   for (const [k0, x] of Object.entries(v)) {
     const k = k0.replace(/-/g, "_");                                             // "top-p" (as on the command line) is top_p
     if (!SAMPLING_KEYS.includes(k)) bad(`${where}: unknown setting "${k0}" (known: ${SAMPLING_KEYS.join(", ")})`);
-    const lim = { temp: [0, 5], top_p: [0, 1], top_k: [0, 1000], min_p: [0, 1], repeat_penalty: [0, 2], presence_penalty: [0, 2] }[k];
+    const lim = { temp: [0, 5], top_p: [0, 1], top_k: [0, 1000], min_p: [0, 1], repeat_penalty: [0, 2], presence_penalty: [-2, 2] }[k];   // presence: llama.cpp's own -2..2
     if (typeof x !== "number" || !(x >= lim[0] && x <= lim[1]) || (k === "top_k" && !Number.isInteger(x))) bad(`${where}.${k} must be a number from ${lim[0]} to ${lim[1]}`);
     out[k] = x;
   }

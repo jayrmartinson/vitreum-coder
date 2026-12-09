@@ -20,7 +20,7 @@ const PAGE_DIALOGS = String.raw`<div class="lib setwin" id="settings" role="dial
         <h3 data-i18n="set.brain">Brain</h3>
         <div class="frow"><label for="sBackend" data-i18n="set.backend">Backend</label><select id="sBackend"><option value="llamacpp" data-i18n="be.llamacpp">llama.cpp (started here)</option><option value="ollama" data-i18n="be.ollama">Ollama</option><option value="lmstudio" data-i18n="be.lmstudio">LM Studio</option><option value="openai-compat" data-i18n="be.openai">Custom API (OpenAI-style)</option></select></div>
         <div class="frow"><label for="sUrl" data-i18n="set.url">Address</label><input id="sUrl" spellcheck="false" autocomplete="off"></div>
-        <div class="frow" id="sPresetRow"><label for="sPreset" data-i18n="set.preset">Preset</label><select id="sPreset"></select><span class="fnote" data-i18n="set.presetNote">Start brain uses this preset. Change it while the brain runs, then stop and start the brain.</span></div>
+        <div class="frow" id="sPresetRow"><label for="sPreset" data-i18n="set.preset">Preset</label><select id="sPreset"></select><span class="fnote" data-i18n="set.presetNote">Start brain uses this preset. Change it while the brain runs, then stop and start the brain.</span></div><div id="sModelsBox" hidden></div>
         <div class="frow" id="sModelRow"><label for="sModel" data-i18n="set.model">Model</label><input id="sModel" list="sModels" spellcheck="false" autocomplete="off"><datalist id="sModels"></datalist><button type="button" class="sbtn" id="sProbe" data-i18n="set.probe">Find models</button></div>
         <div class="frow" id="sCtxRow"><label for="sCtx" data-i18n="set.ctx">Context window (tokens)</label><input id="sCtx" type="number" min="0" step="1024"><span class="fnote" data-i18n="set.ctxNote">0 = the brain's own. Ollama gets it on every request (num_ctx).</span></div>
         <div class="frow" id="sKeyRow"><label for="sKey" data-i18n="set.key">API key file</label><input id="sKey" spellcheck="false" autocomplete="off"><button type="button" class="sbtn browse" id="sKeyB" data-browse="file" data-for="sKey" data-i18n="wiz.browse" hidden>Browse…</button><span class="fnote" id="sKeyNote"></span></div>
@@ -61,6 +61,7 @@ const PAGE_DIALOGS = String.raw`<div class="lib setwin" id="settings" role="dial
           <label for="aGpus" data-i18n="adv.gpus">Cards</label><select id="aGpus"></select>
           <label for="aSplit" data-i18n="adv.split">Tensor split</label><input id="aSplit" placeholder="18,22" spellcheck="false">
           <label for="aCtx" data-i18n="adv.ctx">Context (-c)</label><input id="aCtx" type="number" min="0" step="1024">
+          <label for="aThink" data-i18n="adv.think">Thinking</label><select id="aThink"><option value="" data-i18n="adv.thinkDefault">model default</option><option value="on" data-i18n="adv.thinkOn">on</option><option value="off" data-i18n="adv.thinkOff">off</option></select>
           <label for="aKv" data-i18n="adv.kv">KV cache</label><select id="aKv"></select>
           <label for="aMoe" data-i18n="adv.moe">CPU MoE layers</label><input id="aMoe" type="number" min="0" max="512">
           <label for="aNgl" data-i18n="adv.ngl">GPU layers (-ngl)</label><input id="aNgl" type="number" min="0" max="999">
@@ -70,11 +71,11 @@ const PAGE_DIALOGS = String.raw`<div class="lib setwin" id="settings" role="dial
         </div>
         <div class="frow"><h4 style="margin:0" data-i18n="adv.sampling">Sampling &amp; thinking</h4><span class="grow2"></span><button type="button" class="sbtn" id="aSampReset" data-i18n="adv.sampReset">Reset</button></div>
         <div class="fgrid">
-          <label for="aThink" data-i18n="adv.think">Thinking</label><select id="aThink"><option value="" data-i18n="adv.thinkDefault">model default</option><option value="on" data-i18n="adv.thinkOn">on</option><option value="off" data-i18n="adv.thinkOff">off</option></select>
           <label for="aTemp" data-i18n="adv.temp">Temperature</label><input id="aTemp" type="number" min="0" max="5" step="0.05">
           <label for="aTopP" data-i18n="adv.topP">Top-p</label><input id="aTopP" type="number" min="0" max="1" step="0.01">
           <label for="aTopK" data-i18n="adv.topK">Top-k</label><input id="aTopK" type="number" min="0" max="1000" step="1">
           <label for="aMinP" data-i18n="adv.minP">Min-p</label><input id="aMinP" type="number" min="0" max="1" step="0.01">
+          <label for="aPresPen" data-i18n="adv.presence">Presence penalty</label><input id="aPresPen" type="number" min="-2" max="2" step="0.05">
           <label for="aExtra" data-i18n="adv.extra">Extra arguments (one a line)</label><textarea id="aExtra" rows="3" spellcheck="false"></textarea>
         </div>
         <h3 data-i18n="prof.title">Brain Profiles</h3>
@@ -97,7 +98,7 @@ const PAGE_DIALOGS = String.raw`<div class="lib setwin" id="settings" role="dial
         <p class="fnote" data-i18n="adv.rulesNote">The Built-In Coder reads these at the start of every task. Saving keeps a copy of the old file as AGENTS.bak.md.</p>
         <textarea id="aRules" class="rules" rows="12" spellcheck="false" aria-label="Instructions / rules" data-i18n-aria="adv.rules"></textarea>
         <div class="frow"><button type="button" class="sbtn" id="aRulesSave" data-i18n="adv.rulesSave">Save rules</button><span id="aRulesMsg" role="status"></span></div>
-        <h3 data-i18n="adv.safety">Safety &amp; protection</h3>
+        <h3 data-i18n="adv.safety">Safety &amp; protection</h3><div id="aProjSafety" hidden></div>
         <p class="fnote" data-i18n="adv.safetyNote">These are always protected by the Workshop's own code and can't be changed here or in the settings file:</p>
         <ul class="plist" id="aCode"></ul>
         <div class="frow"><h4 style="margin:0" data-i18n="adv.safetyCustom">Workspace rules (editable; restart to apply)</h4><span class="grow2"></span><button type="button" class="sbtn" id="aSafetyReset" data-i18n="adv.safetyReset">Reset to defaults</button></div>

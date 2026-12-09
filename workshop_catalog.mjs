@@ -12,6 +12,7 @@
 // What fits is worked out here, not in the page: weights + the context's memory (KV cache at q8_0) + a little room for the
 // program, against the cards' total memory (or, with no NVIDIA card, against the computer's memory). The sizes and the
 // per-token memory are close estimates, so the wizard keeps a margin and says "Tight fit" near the edge.
+import { paramsFromSize } from "./workshop_gguf_params.mjs";                      // a hand-picked .gguf's size guess (recommendCustom)
 
 const GB = 1e9, MB = 1048576;
 const HF = (repo, file, gb) => ({ repo, file, url: `https://huggingface.co/${repo}/resolve/main/${file}`, sizeGB: gb, bytes: Math.round(gb * GB) });
@@ -38,7 +39,7 @@ const TIERS = Object.freeze([
 const MODELS = Object.freeze([
   { id: "qwen3.5-4b", tier: "small", rank: 1, label: "Qwen3.5 4B", cpuOk: true,
     noteKey: "cat.n.qwen35_4b", hf: HF("ggml-org/Qwen3.5-4B-GGUF", "Qwen3.5-4B-Q4_K_M.gguf", 3.0),
-    ollama: "qwen3.5:4b", lmstudio: "qwen/qwen3.5-4b", kvMB: 16, maxCtx: 262144, thinking: false, family: "qwen3" },
+    ollama: "qwen3.5:4b", lmstudio: "qwen/qwen3.5-4b", kvMB: 16, maxCtx: 262144, thinking: false, family: "qwen35" },
   { id: "qwen2.5-coder-7b", tier: "small", rank: 2, label: "Qwen2.5 Coder 7B", cpuOk: true,
     noteKey: "cat.n.qwen25c_7b", hf: HF("Qwen/Qwen2.5-Coder-7B-Instruct-GGUF", "qwen2.5-coder-7b-instruct-q4_k_m.gguf", 4.7),
     ollama: "qwen2.5-coder:7b", lmstudio: "Qwen/Qwen2.5-Coder-7B-Instruct-GGUF", kvMB: 30, maxCtx: 32768, thinking: null, family: "qwen25" },
@@ -93,6 +94,7 @@ const MODELS = Object.freeze([
 // the samplers each family's makers suggest for coding (non-thinking use)
 const SAMPLING = Object.freeze({
   qwen3: { temp: 0.7, top_p: 0.8, top_k: 20, min_p: 0 },
+  qwen35: { temp: 0.7, top_p: 0.8, top_k: 20, min_p: 0, presence_penalty: 1.5 },   // Qwen3.5's own non-thinking default
   qwen3coder: { temp: 0.7, top_p: 0.8, top_k: 20, min_p: 0, repeat_penalty: 1.05 },
   qwen25: { temp: 0.7, top_p: 0.8, top_k: 20, min_p: 0.05, repeat_penalty: 1.05 },
   gemma4: { temp: 1.0, top_p: 0.95, top_k: 64, min_p: 0 },
@@ -223,14 +225,24 @@ const byUrl = (url) => MODELS.find((m) => m.hf.url === url) || null;
 const byOllamaTag = (tag) => MODELS.find((m) => m.ollama === tag) || null;
 const byId = (id) => MODELS.find((m) => m.id === id) || null;
 
-function recommendCustom({ sizeGB = 0, maxCtx = 0, kvMB = 0 } = {}, hw = {}) {
-  const mc = machine(hw), cap = maxCtx > 0 ? Math.min(maxCtx, CTX_CAP) : CTX_CAP;
-  const gb = Math.max(0.1, Number(sizeGB) || 0.1);
+// a .gguf picked by hand (the wizard's own-file fold, Settings → General → Coder Models), Dec 7, 2026:
+//   recommended ctx = min(the model's tier by parameter count, what fits comfortably in memory, the file's own context_length)
+// Tiers, in billions of parameters (from the header, its size label or the file name: workshop_gguf_params.mjs; the file
+// size at about 0.7 GB per billion only when none of those says): up to 1.5 -> 8k, up to 3.5 -> 16k, up to 6 -> 24k, up to
+// 11 -> 32k, bigger -> 64k (the beginner's cap). The way the weights are stored (Q4, Q8, F16) doesn't move a model between
+// tiers. The fit ("easy" / "tight" / "too-big") is judged on memory alone, not on the tier. Tune in Settings → Advanced can change it.
+const PARAM_TIERS = Object.freeze([[1.5, 8192], [3.5, 16384], [6, 24576], [11, 32768]]);
+const tierCtx = (b) => (PARAM_TIERS.find(([lim]) => b <= lim) || [0, CTX_CAP])[1];
+function recommendCustom({ sizeGB = 0, maxCtx = 0, kvMB = 0, paramsB = 0 } = {}, hw = {}) {
+  const gb = Math.max(0.1, Number(sizeGB) || 0.1), b = Number(paramsB) > 0 ? Number(paramsB) : paramsFromSize(gb) || 0.1;
+  const mc = machine(hw), native = Number(maxCtx) > 0 ? Math.min(Number(maxCtx), CTX_CAP) : CTX_CAP, cap = Math.min(native, tierCtx(b));
   const estKv = kvMB > 0 ? kvMB : Math.max(16, Math.min(128, Math.round(gb * 4)));
-  const m = { hf: { sizeGB: gb }, kvMB: estKv, maxCtx: cap, cpuOk: gb <= 16, thinking: null, family: "" };
-  const rec = recommend(m, mc);
+  const fitM = { hf: { sizeGB: gb }, kvMB: estKv, maxCtx: native, cpuOk: gb <= 16, thinking: null, family: "" }, m = { ...fitM, maxCtx: cap };
+  const rec = recommend(m, mc), s = scopeMc(m, mc);
+  // the cap itself can sit between the usual steps (24k for a 4B, or a 40k native window): taken when it fits comfortably too
+  if (cap > rec.ctx && !s.cpu && needMB(m, cap, s.gpus.length) <= s.budgetMB * MARGIN) rec.ctx = cap;
   rec.ctx = Math.min(cap, rec.ctx);
-  return { rec, fit: fitOf(m, mc), summary: summaryParts(rec, mc), maxCtx: maxCtx || null, kvMB: Math.round(estKv) };
+  return { rec, fit: fitOf(fitM, mc), summary: summaryParts(rec, mc), maxCtx: maxCtx || null, kvMB: Math.round(estKv), paramsB: b };
 }
 
 export { API_STARTERS, CTX_STEPS, MODELS, SAMPLING, TIERS, bestCtx, byId, byOllamaTag, byUrl, catalogFor, fitOf, machine, mergeArgs, needMB, placementOf, presetFor, recommend, recommendCustom, summaryParts, tensorSplit };

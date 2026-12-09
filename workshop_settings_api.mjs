@@ -26,6 +26,7 @@ import { readCapped } from "./workshop_cards.mjs";
 import { copyFileSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { APP_DIR } from "./workshop_config.mjs";
+import { activeProject } from "./workshop_projects.mjs";
 import { getHarness } from "./workshop_harness.mjs";
 import { INSTALLABLE, installHarness } from "./workshop_harness_install.mjs";
 import { canBrowse } from "./workshop_wizard_browse.mjs";
@@ -37,8 +38,11 @@ const CONFIG_BODY = 64 * 1024, RULES_MAX = 64 * 1024;
 // the harness installer the route uses (the self-test swaps in a made-up one: no npm, no network)
 let harnessInstall = (type) => installHarness(type);
 const setHarnessInstaller = (fn) => { harnessInstall = typeof fn === "function" ? fn : (type) => installHarness(type); };
-// the rules file: plain text, at most 64 KB, no control characters but tabs and line ends
-function rulesSave(text, dir = APP_DIR) {
+// the rules file: plain text, at most 64 KB, no control characters but tabs and line ends. Multi-Project Workspaces (Dec 7,
+// 2026): the active project's AGENTS.md (the Demo: Workshop\AGENTS.md, as before; a project: Workshop\Projects\<id>\AGENTS.md)
+const rulesDir = () => (activeProject().isHouse ? APP_DIR : path.dirname(activeProject().agentsFile));
+const rulesFor = () => ({ projectId: activeProject().id, projectName: activeProject().name });
+function rulesSave(text, dir = rulesDir()) {
   if (typeof text !== "string") throw new ConfigError("the rules must be text");
   if (Buffer.byteLength(text, "utf8") > RULES_MAX) throw new ConfigError("the rules are longer than 64 KB");
   if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text)) throw new ConfigError("the rules contain control characters");
@@ -47,7 +51,7 @@ function rulesSave(text, dir = APP_DIR) {
   writeFileSync(tmp, text.replace(/\r\n/g, "\n"), "utf8"); renameSync(tmp, f);
   return { ok: true, bytes: Buffer.byteLength(text, "utf8") };
 }
-function rulesRead(dir = APP_DIR) { const f = path.join(dir, "AGENTS.md"); return { text: existsSync(f) ? readFileSync(f, "utf8") : "", file: "AGENTS.md", backup: existsSync(path.join(dir, "AGENTS.bak.md")) }; }
+function rulesRead(dir = rulesDir()) { const f = path.join(dir, "AGENTS.md"); return { text: existsSync(f) ? readFileSync(f, "utf8") : "", file: "AGENTS.md", backup: existsSync(path.join(dir, "AGENTS.bak.md")) }; }
 function hardwareInfo(gpuList, labels = {}) {
   const cpus = os.cpus() || [];
   return {
@@ -118,11 +122,11 @@ async function settingsRoute(req, u, json, gpus) {
     try { json(200, await harnessInstall(type)); } catch (e) { json(e.status === 409 ? 409 : e.status === 400 ? 400 : 500, { ok: false, error: e.message }); }
     return true;
   }
-  if (p === "/api/rules" && req.method === "GET") { json(200, rulesRead()); return true; }
+  if (p === "/api/rules" && req.method === "GET") { json(200, { ...rulesRead(), ...rulesFor() }); return true; }
   if (p === "/api/rules" && req.method === "PUT") {
     const text = await readCapped(req, RULES_MAX * 2 + 1024);
     let b; try { b = JSON.parse(text); } catch { json(400, { error: "bad request" }); return true; }
-    try { json(200, rulesSave(b && b.text)); } catch (e) { json(e instanceof ConfigError ? 400 : 500, { error: e.message }); }
+    try { json(200, { ...rulesSave(b && b.text), ...rulesFor() }); } catch (e) { json(e instanceof ConfigError ? 400 : 500, { error: e.message }); }
     return true;
   }
   if (p === "/api/harness/probe" && req.method === "POST") {

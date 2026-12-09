@@ -41,6 +41,10 @@ const PS = Object.freeze({
   lora: psFile("Choose a LoRA adapter (.gguf)", "LoRA adapters (*.gguf)|*.gguf|All files (*.*)|*.*"),
   file: psFile("Choose a file", "All files (*.*)|*.*"),
 });
+// Multi-Project Workspaces (Dec 7, 2026): New Project → Browse… next to "Python executable". Not one of the wizard's KINDS
+// (POST /api/wizard/browse still takes only those four); only browsePython() below shows it, for POST /api/projects/pick-python
+const PS_PYTHON = psFile("Choose the Python program (python.exe)", "Python (python*.exe, py.exe)|python*.exe;py.exe|Programs (*.exe)|*.exe");
+const PY_PICKED = /(^|[\\/])(python3?(\.\d+)?|py)(\.exe)?$/i;
 const encoded = (script) => Buffer.from(script, "utf16le").toString("base64");
 // fixed AppleScript, one per kind; the starting folder is read from the environment inside the script
 const AS_DIR = "set d to \"\"\ntry\nset d to system attribute \"VITREUM_BROWSE_DIR\"\nend try\n";
@@ -50,6 +54,7 @@ const AS = Object.freeze({
   lora: AS_DIR + "if d is \"\" then\nreturn POSIX path of (choose file with prompt \"Choose a LoRA adapter (.gguf)\")\nelse\nreturn POSIX path of (choose file with prompt \"Choose a LoRA adapter (.gguf)\" default location (POSIX file d))\nend if",
   file: AS_DIR + "if d is \"\" then\nreturn POSIX path of (choose file with prompt \"Choose a file\")\nelse\nreturn POSIX path of (choose file with prompt \"Choose a file\" default location (POSIX file d))\nend if",
 });
+const AS_PYTHON = AS_DIR + "if d is \"\" then\nreturn POSIX path of (choose file with prompt \"Choose the Python program\")\nelse\nreturn POSIX path of (choose file with prompt \"Choose the Python program\" default location (POSIX file d))\nend if";
 
 function whichIn(name, env = process.env) {
   for (const d of String(env.PATH || "").split(":").slice(0, 60)) { if (!d || !path.isAbsolute(d)) continue; const f = path.join(d, name); try { if (statSync(f).isFile()) return f; } catch {} }
@@ -57,15 +62,17 @@ function whichIn(name, env = process.env) {
 }
 // the program and the words for this kind on this PC, or null when there is no picker here
 function pickerFor(kind, { platform = process.platform, env = process.env, findZenity = () => whichIn("zenity", env), initialDir = "" } = {}) {
-  if (!KINDS.includes(kind)) no("kind must be folder, gguf, lora or file");
+  const py = kind === "python";                                                   // browsePython only (not a wizard kind)
+  if (!KINDS.includes(kind) && !py) no("kind must be folder, gguf, lora or file");
   const childEnv = { ...env, VITREUM_BROWSE_DIR: initialDir };
   if (platform === "win32") {
     const ps = path.win32.join(env.SystemRoot || env.SYSTEMROOT || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-    return { prog: ps, args: ["-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded(PS[kind])], env: childEnv };
+    return { prog: ps, args: ["-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded(py ? PS_PYTHON : PS[kind])], env: childEnv };
   }
-  if (platform === "darwin") return { prog: "/usr/bin/osascript", args: ["-e", AS[kind]], env: childEnv };
+  if (platform === "darwin") return { prog: "/usr/bin/osascript", args: ["-e", py ? AS_PYTHON : AS[kind]], env: childEnv };
   const z = findZenity(); if (!z) return null;
-  const args = ["--file-selection", "--title=" + (kind === "folder" ? "Choose a folder" : kind === "gguf" ? "Choose a .gguf model" : kind === "lora" ? "Choose a LoRA adapter (.gguf)" : "Choose a file")];
+  const args = ["--file-selection", "--title=" + (kind === "folder" ? "Choose a folder" : kind === "gguf" ? "Choose a .gguf model" : kind === "lora" ? "Choose a LoRA adapter (.gguf)" : py ? "Choose the Python program" : "Choose a file")];
+  if (py) args.push("--file-filter=Python | python python3 python*.exe py.exe", "--file-filter=All files | *");
   if (kind === "folder") args.push("--directory");
   if (kind === "gguf") args.push("--file-filter=GGUF models | *.gguf *.GGUF");
   if (kind === "lora") args.push("--file-filter=LoRA adapters | *.gguf *.GGUF", "--file-filter=All files | *");
@@ -84,8 +91,13 @@ function cleanDir(d, platform = process.platform) {
 
 let busy = false;
 // show the picker and wait (up to 10 minutes) for the person: { supported, path, cancelled }
-async function browse(kind, initialDir, { platform = process.platform, env = process.env, spawnImpl = spawn, findZenity, timeoutMs = 600000 } = {}) {
+async function browse(kind, initialDir, opts = {}) {
   if (typeof kind !== "string" || !KINDS.includes(kind)) no("kind must be folder, gguf, lora or file");
+  return showPicker(kind, initialDir, opts);
+}
+// New Project → Browse… for the Python program: the same picker, lock and rules; a pick must be python*.exe / py.exe
+const browsePython = (initialDir, opts = {}) => showPicker("python", initialDir, opts);
+async function showPicker(kind, initialDir, { platform = process.platform, env = process.env, spawnImpl = spawn, findZenity, timeoutMs = 600000 } = {}) {
   const p = pickerFor(kind, { platform, env, findZenity, initialDir: cleanDir(initialDir, platform) });
   if (!p) return { supported: false, path: "", cancelled: false };
   if (busy) no("A picker window is already open.", 409);
@@ -103,8 +115,9 @@ async function browse(kind, initialDir, { platform = process.platform, env = pro
     if (!picked) return { supported: true, path: "", cancelled: true };
     const clean = platform === "darwin" && kind === "folder" ? picked.replace(/\/+$/, "") || "/" : picked;
     if ((kind === "gguf" || kind === "lora") && !/\.gguf$/i.test(clean)) return { supported: true, path: "", cancelled: false, error: "That is not a .gguf file." };
+    if (kind === "python" && !PY_PICKED.test(clean)) return { supported: true, path: "", cancelled: false, error: "That is not the Python program (python.exe, python3.exe or py.exe)." };
     return { supported: true, path: clean, cancelled: false };
   } finally { busy = false; }
 }
 
-export { AS, BrowseError, KINDS, PS, PS_HEAD, browse, canBrowse, cleanDir, encoded, pickerFor };
+export { AS, BrowseError, KINDS, PS, PS_HEAD, PS_PYTHON, browse, browsePython, canBrowse, cleanDir, encoded, pickerFor };

@@ -6,6 +6,7 @@ import { execFile, spawn } from "node:child_process";
 import { DEMO, IS_WIN, OWNER, PROGRAM, W, WORKSHOP } from "./workshop_consts.mjs";
 const WHO = OWNER === "you" ? "the user" : OWNER, WHO_CAP = WHO.charAt(0).toUpperCase() + WHO.slice(1);   // the owner from the settings
 import { FenceError, fence, rel } from "./workshop_fence.mjs";
+import { activeProject } from "./workshop_projects.mjs";
 import { cardsIn, cut, fmtSize, isBinary, recallShelf, tail } from "./workshop_helpers.mjs";
 import { childFlags, sandboxNote, sandboxOf, toolEdit, toolList, toolRead, toolSearch, toolTest, toolWrite } from "./workshop_tools.mjs";
 
@@ -176,6 +177,8 @@ function failingPart(out, cap) {
 // list (self-test only): () => ({ files: [absolute paths], houseCheck: absolute path or null })
 async function toolSuite(args, ctx, run = runNodeFile, list = null) {
   const target = String(args.target || "program").trim().toLowerCase();
+  // Multi-Project Workspaces (Dec 7, 2026): run_suite runs the Demo's own suites, so a project never starts them
+  if (!activeProject().isHouse) return { content: "Error: run_suite runs the Demo's own test suites; in this project use run_test on one test file.", usageError: true, label: "⚠️ run_suite refused: not in this project" };
   if (!["program", "workshop"].includes(target)) return { content: `Error: run_suite target is "program" (every Program\\tests\\*.mjs plus Program\\house_check.mjs) or "workshop" (the Workshop Lead's self-test).`, usageError: true };
   const changedHere = ctx.changed?.size > 0;
   if (!sandboxOf(ctx) && changedHere && !list) return { content: `Error: files were changed in this task and the test sandbox is ${sandboxNote}, so suites won't run the changed code here. ${WHO_CAP} can run them by hand.` };
@@ -226,8 +229,8 @@ async function runTool(name, args, ctx) {
       case "recall_workshop": {
         const q = String(args.query || "").trim();
         if (!q) return { content: "Error: give a query." };
-        const out = await recallShelf(q), cards = cardsIn(out);
-        return { content: cut(out, 16000), label: `📚 Recalled ${cards.length} cards from Workshop Shelf ("${q.slice(0, 60)}")`, cards };
+        const out = await recallShelf(q, ctx.compact ? 2 : 5), cards = cardsIn(out);   // Compact Mode: 2 cards, 2,400 characters
+        return { content: cut(out, ctx.compact ? 2400 : 16000), label: `📚 Recalled ${cards.length} cards from Workshop Shelf ("${q.slice(0, 60)}")`, cards };
       }
       case "list_dir": return toolList(args, ctx);
       case "read_file": return toolRead(args, ctx);

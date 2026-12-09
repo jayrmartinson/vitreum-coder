@@ -210,7 +210,7 @@ async function snapshotTests(check) {
     check("undo: POST /api/session/undo refuses while a task runs (409) and reads { id, turn, force }",
       /u\.pathname === "\/api\/session\/undo"\) \{\r?\n\s+if \(active\) return json\(409/.test(server) && /undoTurnSnapshot\(t, b\.turn, \{ force: b\.force === true, save: saveThread \}\)/.test(server), "");
     check("undo: the page shows the snapshot, a data-undo-turn button on the latest turn only, asks on a conflict, then reopens the thread",
-      deck.includes("b.dataset.undoTurn = String(tu.n)") && deck.includes("el !== $(\"turns\").lastElementChild") && /x\.j\.conflict\) \{\s*if \(!confirm\(t\("undo\.conflict"/.test(deck) && deck.includes("x = await go(true);") && deck.includes("await openThread(id);"), "");
+      deck.includes("b.dataset.undoTurn = String(tu.n)") && deck.includes("el !== $(\"turns\").lastElementChild") && /x\.j\.conflict\) \{\s*if \(!\(await vConfirm\(\{ title: t\("undo\.title"\), message: t\("undo\.conflict"[^\n]*danger: true \}\)\)\) \{/.test(deck) && deck.includes("x = await go(true);") && deck.includes("await openThread(id);"), "");
     const loc = W.join(HERE, "locales"), en = JSON.parse(readFileSync(W.join(loc, "en.json"), "utf8").replace(/^\uFEFF/, ""));
     const undoKeys = Object.keys(en).filter((k) => k.startsWith("undo."));
     const ph = (s) => (String(s).match(/\{\w+\}/g) || []).sort().join();

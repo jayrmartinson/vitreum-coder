@@ -34,7 +34,7 @@ function advGpuOptions() {
   $("aGpus").innerHTML = opts.map((o) => "<option value='" + esc(o) + "'>" + esc(o === "" ? t("adv.gpusAll") : t("adv.gpusSome", { cards: o })) + "</option>").join("");
   $("aGpus").value = cur;
 }
-const ADV_FIELDS = ["aKey", "aLabel", "aModel", "aGpus", "aSplit", "aCtx", "aKv", "aMoe", "aNgl", "aFa", "aAuto", "aMinFree", "aThink", "aTemp", "aTopP", "aTopK", "aMinP", "aSampReset", "aExtra", "aLoraPath", "aLoraB", "aLoraAdd", "aDel"];
+const ADV_FIELDS = ["aKey", "aLabel", "aModel", "aGpus", "aSplit", "aCtx", "aKv", "aMoe", "aNgl", "aFa", "aAuto", "aMinFree", "aThink", "aTemp", "aTopP", "aTopK", "aMinP", "aPresPen", "aSampReset", "aExtra", "aLoraPath", "aLoraB", "aLoraAdd", "aDel"];
 function advFill() {
   const p = advBe().presets[advAt], none = !p;
   ADV_FIELDS.forEach((id) => { $(id).disabled = none; }); setBrowseShow();
@@ -45,7 +45,7 @@ function advFill() {
   $("aMinFree").value = Array.isArray(p.minFreeMB) ? p.minFreeMB.join(",") : (p.minFreeMB || "");
   $("aThink").value = p.enableThinking === true ? "on" : p.enableThinking === false ? "off" : "";
   const s = p.sampling || {};
-  $("aTemp").value = s.temp ?? ""; $("aTopP").value = s.top_p ?? ""; $("aTopK").value = s.top_k ?? ""; $("aMinP").value = s.min_p ?? "";
+  $("aTemp").value = s.temp ?? ""; $("aTopP").value = s.top_p ?? ""; $("aTopK").value = s.top_k ?? ""; $("aMinP").value = s.min_p ?? ""; $("aPresPen").value = s.presence_penalty ?? "";
   $("aExtra").value = (p.extraArgs || []).join("\n");
   advGpuOptions(); advLoras();
 }
@@ -58,7 +58,8 @@ function advCommit() {
   const mf = $("aMinFree").value.split(",").map((x) => parseInt(x, 10)).filter((x) => isFinite(x) && x >= 0);
   p.minFreeMB = mf.length > 1 ? mf : mf[0] || 0;
   p.enableThinking = $("aThink").value === "on" ? true : $("aThink").value === "off" ? false : null;
-  const s = {}; if (p.sampling) { for (const k of ["repeat_penalty", "presence_penalty"]) if (typeof p.sampling[k] === "number") s[k] = p.sampling[k]; } [["temp", "aTemp"], ["top_p", "aTopP"], ["top_k", "aTopK"], ["min_p", "aMinP"]].forEach(([k, id]) => { const v = $(id).value.trim(); if (v !== "") s[k] = k === "top_k" ? parseInt(v, 10) : num(v, 0); });
+  const s = {}; if (p.sampling && typeof p.sampling.repeat_penalty === "number") s.repeat_penalty = p.sampling.repeat_penalty;   // kept (no field for it); blank = unset
+  [["temp", "aTemp"], ["top_p", "aTopP"], ["top_k", "aTopK"], ["min_p", "aMinP"], ["presence_penalty", "aPresPen"]].forEach(([k, id]) => { const v = $(id).value.trim(); if (v !== "") s[k] = k === "top_k" ? parseInt(v, 10) : num(v, 0); });
   p.sampling = s;
   p.extraArgs = $("aExtra").value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
 }
@@ -159,7 +160,8 @@ $("aEngineCheck").onclick = async () => {
 };
 $("aEngineUpdate").onclick = async () => {
   const c = $("aEngineCheck"), u = $("aEngineUpdate"), j = engineCheck; if (u.disabled || !j) return;
-  if (!confirm(j.brainRunning ? t("adv.engineConfirmBrain") : t("adv.engineConfirm", { latest: j.latestTag }))) return;
+  if (!(await vConfirm({ title: t("adv.engineUpdate"), message: j.brainRunning ? t("adv.engineConfirmBrain") : t("adv.engineConfirm", { latest: j.latestTag }), confirmLabel: t("adv.engineGo") }))) return;
+  if (u.disabled || engineCheck !== j) return;                                    // checked again or started meanwhile
   c.disabled = true; u.disabled = true;
   msg("aEngineOut", t(j.brainRunning ? "adv.engineUpdatingBrain" : "adv.engineUpdating"), "probeout");
   try {
@@ -183,7 +185,7 @@ function chips(box, list, onRemove) {
 $("aSampReset").onclick = () => {
   const p = advBe().presets[advAt]; if (!p) return;
   p.enableThinking = null; p.sampling = {};
-  $("aThink").value = ""; $("aTemp").value = ""; $("aTopP").value = ""; $("aTopK").value = ""; $("aMinP").value = "";
+  $("aThink").value = ""; $("aTemp").value = ""; $("aTopP").value = ""; $("aTopK").value = ""; $("aMinP").value = ""; $("aPresPen").value = "";
 };
 function advSafety() {
   const pr = SET.protections, d = setDraft, pv = d.privacy;

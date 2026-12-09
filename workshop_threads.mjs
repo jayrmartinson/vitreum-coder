@@ -2,7 +2,10 @@
 // Part of the Workshop Lead; the program starts from workshop_lead.mjs (split from one file on Nov 20, 2026).
 import { copyFileSync, constants, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { ARCHIVE, SESSIONS, WORKSHOP, W } from "./workshop_consts.mjs";
+import { ARCHIVE, W } from "./workshop_consts.mjs";
+import { activeProject } from "./workshop_projects.mjs";
+// the active project's folders (the Demo: Workshop\Sessions, Workshop\Shelf, Workshop\Index, Archive\deleted-threads; Dec 7, 2026)
+const SD = () => activeProject().sessionsDir;
 import { sessionSummary, shouldExportToShelf, summaryPath } from "./workshop_window.mjs";
 import { asThread, autoTitle } from "./workshop_run.mjs";
 import { pruneIndexKeys } from "./workshop_memory_keeper.mjs";
@@ -33,7 +36,7 @@ const summaryLine = (report) => {                                               
   const m = String(report || "").match(/#+\s*1\.?\s*Summary[^\n]*\n+([^\n#][^\n]*)/i);
   return (m ? m[1] : "").replace(/[*_`]/g, "").trim().slice(0, 160);
 };
-function listThreads(dir = SESSIONS) {
+function listThreads(dir = SD()) {
   if (!existsSync(dir)) return [];
   const out = [];
   for (const f of readdirSync(dir)) {
@@ -48,17 +51,17 @@ function listThreads(dir = SESSIONS) {
   }
   return out.sort((a, b) => String(b.updated).localeCompare(String(a.updated))).slice(0, 300);
 }
-function renameThread(id, title, dir = SESSIONS) {
+function renameThread(id, title, dir = SD()) {
   const t = readThreadIn(dir, id), clean = String(title || "").replace(/\s+/g, " ").trim().slice(0, 120);
   if (!clean) throw new Error("The new name is empty.");
   t.title = clean; saveThreadIn(dir, t); return clean;
 }
-function pinThread(id, pinned, dir = SESSIONS, opts = {}) {
+function pinThread(id, pinned, dir = SD(), opts = {}) {
   const t = readThreadIn(dir, id);
   if (pinned) { t.pinned = true; t.pinnedAt = new Date().toISOString(); } else { delete t.pinned; delete t.pinnedAt; }
   saveThreadIn(dir, t);
-  const shelfDir = opts.shelfDir || (dir === SESSIONS ? W.join(WORKSHOP, "Shelf") : null);
-  const indexDir = opts.indexDir || (dir === SESSIONS ? W.join(WORKSHOP, "Index") : null);
+  const shelfDir = opts.shelfDir || (dir === SD() ? activeProject().shelfDir : null);
+  const indexDir = opts.indexDir || (dir === SD() ? activeProject().indexDir : null);
   if (shelfDir) {
     const sum = path.join(shelfDir, `20_session_${id}.md`);
     if (shouldExportToShelf(t)) {
@@ -87,7 +90,7 @@ function moveFile(from, to) {
 }
 // Only the real Sessions folder empties into the archive; any other folder (the self-test's throwaway one) keeps its own
 // Deleted\ beside it, so a test can never put a file in the real archive.
-function deleteThread(id, dir = SESSIONS, bin = dir === SESSIONS ? DELETED_THREADS : path.join(dir, "Deleted"), opts = {}) {
+function deleteThread(id, dir = SD(), bin = dir === SD() ? activeProject().deletedDir : path.join(dir, "Deleted"), opts = {}) {
   const f = threadPathIn(dir, id);
   if (!existsSync(f)) throw new Error("That thread was not found.");
   mkdirSync(bin, { recursive: true });
@@ -96,8 +99,8 @@ function deleteThread(id, dir = SESSIONS, bin = dir === SESSIONS ? DELETED_THREA
   moveFile(f, dest);
   const rec = path.join(dir, `${id}.record.jsonl`);                              // the word-for-word record goes with it
   if (existsSync(rec)) { try { moveFile(rec, dest.replace(/\.json$/, ".record.jsonl")); } catch {} }
-  const shelfDir = opts.shelfDir || (dir === SESSIONS ? W.join(WORKSHOP, "Shelf") : null);
-  const indexDir = opts.indexDir || (dir === SESSIONS ? W.join(WORKSHOP, "Index") : null);
+  const shelfDir = opts.shelfDir || (dir === SD() ? activeProject().shelfDir : null);
+  const indexDir = opts.indexDir || (dir === SD() ? activeProject().indexDir : null);
   if (shelfDir) {                                                                // move Shelf summary and prune index so recall stops finding it immediately
     const sum = opts.shelfDir ? path.join(shelfDir, `20_session_${id}.md`) : summaryPath(id);
     if (existsSync(sum)) { try { moveFile(sum, dest.replace(/\.json$/, ".summary.md")); } catch {} }

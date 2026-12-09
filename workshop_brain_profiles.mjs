@@ -24,7 +24,7 @@ const PROFILE_BACKENDS = Object.freeze(["llamacpp", "ollama", "lmstudio", "opena
 const BACKEND_ALIASES = Object.freeze({ openai: "openai-compat" });
 // where each kind of brain answers when nothing else is set (the same as workshop_config.mjs's DEFAULT_URLS; the self-test compares them)
 const PROFILE_DEFAULT_URLS = Object.freeze({ llamacpp: "http://127.0.0.1:28505", ollama: "http://127.0.0.1:11434/v1", lmstudio: "http://127.0.0.1:1234/v1", "openai-compat": "" });
-const SAMPLING_LIMITS = Object.freeze({ temp: [0, 5], top_p: [0, 1], top_k: [0, 1000], min_p: [0, 1], repeat_penalty: [0, 2], presence_penalty: [0, 2] });
+const SAMPLING_LIMITS = Object.freeze({ temp: [0, 5], top_p: [0, 1], top_k: [0, 1000], min_p: [0, 1], repeat_penalty: [0, 2], presence_penalty: [-2, 2] });   // as workshop_config.mjs
 const SAMPLING_ALIASES = Object.freeze({ temperature: "temp" });
 const PROFILE_KEYS = Object.freeze(["id", "name", "group", "backend", "preset", "model", "baseUrl", "sampling"]);
 const ID_RE = /^[a-z0-9_-]{1,40}$/;

@@ -17,7 +17,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { copyFileSync, existsSync, lstatSync, readFileSync, realpathSync, renameSync, unlinkSync } from "node:fs";
 import path from "node:path";
-import { ARCHIVE } from "./workshop_consts.mjs";
+import { activeProject } from "./workshop_projects.mjs";
 import { FenceError, fence as liveFence, rel as liveRel } from "./workshop_fence.mjs";
 import { archiveCopy, redact } from "./workshop_helpers.mjs";
 
@@ -89,7 +89,7 @@ function archiveProblem(archive, archiveDir) {
 // opts: { force, save(thread), fence(p, opts), rel(abs), archiveDir, backup(abs) -> archive path, now() }
 // The Demo uses its own fence, Archive, archiveCopy and saveThread; the self-test passes made-up ones (a throwaway root).
 async function undoTurnSnapshot(thread, turnNumber, opts = {}) {
-  const fenceFn = opts.fence || liveFence, relFn = opts.rel || liveRel, archiveDir = opts.archiveDir || ARCHIVE, backup = opts.backup || archiveCopy;
+  const fenceFn = opts.fence || liveFence, relFn = opts.rel || liveRel, archiveDir = opts.archiveDir || activeProject().archiveDir, backup = opts.backup || archiveCopy;
   const save = opts.save || (await import("./workshop_run.mjs")).saveThread;
   const now = opts.now || (() => new Date());
   if (!thread || !Array.isArray(thread.turns) || !thread.turns.length) return fail(404, "That thread has no turns.");

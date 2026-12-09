@@ -75,6 +75,11 @@ async function qwen4CatalogTests(check) {
     && !/[A-Za-z]:\\|Demo/i.test(JSON.stringify([fresh, small])), JSON.stringify(fresh));
   check("presetFor: a preset's own flags are kept after the tuning (--jinja, another -ot, --mlock); one the tuning sets (-np, --batch-size = -b) and the same -ot again are dropped",
     JSON.stringify(kept.extraArgs) === JSON.stringify([...ARGS("8192", "1024"), "--jinja", "-ot", "exps=CPU", "--mlock"]) && JSON.stringify(mergeArgs([], ["7", "--x"])) === '["7","--x"]', JSON.stringify(kept.extraArgs));
+  const q35 = presetFor(byId("qwen3.5-4b"), machine({ gpus: [card(24)], ramGB: 64 })), q35s = q35.sampling, Q3 = '{"temp":0.7,"top_p":0.8,"top_k":20,"min_p":0}';
+  const q38 = ["qwen3.8-27b", "qwen3.8-27b-q8"].map((id) => [byId(id).family, JSON.stringify(presetFor(byId(id), mcTwo).sampling)]);
+  check("presetFor: Qwen3.5 4B gets Qwen3.5's non-thinking samplers (presence_penalty 1.5), thinking off; both Qwen3.8 27B builds keep SAMPLING.qwen3 unchanged",
+    q35s.presence_penalty === 1.5 && q35s.temp === 0.7 && q35s.top_p === 0.8 && q35s.top_k === 20 && q35s.min_p === 0 && q35.enableThinking === false && byId("qwen3.5-4b").family === "qwen35"
+    && JSON.stringify(SAMPLING.qwen3) === Q3 && q38.every(([f, s]) => f === "qwen3" && s === Q3), JSON.stringify([q35s, q38]));
   const src = (re) => (SCRIPT_WIZARD.match(re) || [""])[0];
   const pageJs = [src(/const WIZ_ALIAS = [^\n]*\n/), src(/const WIZ_REPEAT = [^\n]*\n/), src(/function wizArgs\(base, user\) \{[\s\S]*?\n\}\n/)].join("");
   const wizArgs = pageJs.length > 300 ? vm.runInNewContext(pageJs + "wizArgs;") : null;

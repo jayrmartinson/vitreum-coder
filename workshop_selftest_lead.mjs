@@ -45,7 +45,9 @@ async function leadTests(check) {
 
   // 3. Tier 1 batch prune, edit confirmations kept, a pruned read may run again, the record keeps every word
   {
-    const nCtx = MAX_TOKENS + 20000, B = promptBudgetOf(nCtx);
+    // a 20,000-token prompt budget, as this scenario was built for (Dec 8, 2026: the answer room is now a quarter of the window,
+    // so that budget comes from a 26,666 window: 26,666 - 6,666; it was MAX_TOKENS + 20000 when the room was always MAX_TOKENS)
+    const nCtx = 26666, B = promptBudgetOf(nCtx);
     const w = mockWorld({ nCtx,
       script: (k) => (k === 1 ? { calls: [["edit_file", { path: "Program/a.mjs", old_text: "x", new_text: "y" }]] } : k <= 13 ? { calls: [["read_file", { path: `Program/f${k}.mjs` }]] } : k === 14 ? { calls: [["read_file", { path: "Program/f2.mjs" }]] } : {}),
       tool: (name, args) => (name === "edit_file" ? { content: "Edited D:\\Demo\\Program\\a.mjs: +1 −1 lines.\n" + "d".repeat(1800), ok: true } : { content: fileOut(String(args.path), 1, 3500) }) });
@@ -88,7 +90,7 @@ async function leadTests(check) {
       msgs.push({ role: "user", content: `# ${n === 1 ? "Task" : `Follow-up (turn ${n})`} from Riley\nMade-up task number ${n}${RECALL_MARK} for this task (pre-flight, top 5)\n${"r".repeat(900)}` },
         { role: "assistant", content: "", tool_calls: [{ id: `o${n}`, type: "function", function: { name: "read_file", arguments: JSON.stringify({ path: `Program/f${n}.mjs` }) } }] },
         { role: "tool", tool_call_id: `o${n}`, content: fileOut(`Program/f${n}.mjs`, n, 1400) },
-        { role: "assistant", content: `Report ${n}\n${REPORT}\n${"Long made-up detail. ".repeat(140)}` });
+        { role: "assistant", content: `Report ${n}\n${REPORT}\n${"Long made-up detail. ".repeat(155)}` });
     }
     threads.set("t-old", JSON.stringify({ v: 2, id: "t-old", title: "Old thread", created: "x", updated: "2026-11-18T10:00:00.000Z", messages: msgs, changed: ["d:\\demo\\program\\home.mjs"], turns }));
     const w = mockWorld({ nCtx, threads });

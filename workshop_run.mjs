@@ -8,7 +8,10 @@ import { BUILD_TOOLS, READ_TOOLS, readNumbered } from "./workshop_tools.mjs";
 import { runTool } from "./workshop_tools_more.mjs";
 import { finalizeTurnSnapshot } from "./workshop_snapshots.mjs";
 import { isHouse, publicTools } from "./workshop_prompt_generic.mjs";
+import { projectTools } from "./workshop_prompt_project.mjs";
+import { activeProject } from "./workshop_projects.mjs";
 import { brainInfo, chat } from "./workshop_coder.mjs";
+import { COMPACT, CompactLoopGuard, CompactNotes, SKIP_MSG, WRAP_LINE, afterTool, compactMaxRounds, compactPick, compactReadChars, compactResult, compactSystemPrompt, compactTools, guardCall, guardFinalReport, isCompactCtx } from "./workshop_compact.mjs";
 import { BLOCK_STREAK, RECALL_MARK, REPEAT_MSG, TRACKED, WITHDRAW_STREAK, assemble, callKey, charsOf, estimatePrompt, hardRedirect, pctOf, promptBudgetOf, pruneBatch, readTurn, roundsFor, sessionSummary, shouldExportToShelf, slideTurns, smallArgs, stripDeskMessages, summaryPath, systemPrompt, turnHeader } from "./workshop_window.mjs";
 
 // who is talking to the Coder: the owner's name from the settings (the Demo: Riley, word for word as before), or "the user"
@@ -42,7 +45,9 @@ function autoTitle(task) {
   }
   return "Untitled task";
 }
-const threadFile = (id) => W.join(SESSIONS, `${id}.json`);
+// the active project's Sessions\ (the Demo: Workshop\Sessions\, as before; Multi-Project Workspaces, Dec 7, 2026)
+const sessionsDir = () => activeProject().sessionsDir;
+const threadFile = (id) => W.join(sessionsDir(), `${id}.json`);
 function asThread(s) {                                                          // the first runs (Nov 18 morning) were saved one run per file
   if (Array.isArray(s.turns)) return s;
   const { id, title, ...turn } = s;
@@ -55,7 +60,7 @@ function readThread(id) {
   return asThread(JSON.parse(readFileSync(f, "utf8")));
 }
 function saveThread(t) {
-  mkdirSync(SESSIONS, { recursive: true });
+  mkdirSync(sessionsDir(), { recursive: true });
   const f = threadFile(t.id), tmp = f + ".tmp";
   writeFileSync(tmp, JSON.stringify(t, null, 2), "utf8");
   renameSync(tmp, f);
@@ -68,12 +73,12 @@ const earlierSummary = (thread, lastN = 2, allowDesk = false) => {
 };
 
 // the real disk and Coder; the self-test swaps in made-up ones (no brain, no files)
-const recordFile = (id) => W.join(SESSIONS, `${id}.record.jsonl`);
+const recordFile = (id) => W.join(sessionsDir(), `${id}.record.jsonl`);
 const REAL_IO = {
-  chat, brainInfo, recall: (q) => recallShelf(q), runTool, readThread, saveThread, now: () => new Date(),
-  readAgents() { const f = W.join(WORKSHOP, "AGENTS.md"); return existsSync(f) ? readFileSync(f, "utf8").replace(/^﻿/, "").trim() : ""; },
+  chat, brainInfo, recall: (q, n) => recallShelf(q, n), runTool, readThread, saveThread, now: () => new Date(),
+  readAgents() { const f = activeProject().agentsFile; return existsSync(f) ? readFileSync(f, "utf8").replace(/^﻿/, "").trim() : ""; },
   appendRecord(id, entries) {
-    mkdirSync(SESSIONS, { recursive: true });
+    mkdirSync(sessionsDir(), { recursive: true });
     appendFileSync(recordFile(id), entries.map((e) => JSON.stringify(e)).join("\n") + "\n", "utf8");
   },
   hasRecord: (id) => existsSync(recordFile(id)),
@@ -97,7 +102,7 @@ async function runTask(job, emit, signal, over = {}) {
   const turnNo = thread.turns.length + 1;
   const before = new Set((thread.changed || []).map((c) => String(c).toLowerCase()));
   const ctx = {
-    id: thread.id, turn: turnNo, title: thread.title, mode: job.mode === "build" ? "build" : "inspect", allowDesk: !!job.allowDesk, emit, signal,
+    id: thread.id, turn: turnNo, title: thread.title, mode: job.mode === "build" ? "build" : "inspect", allowDesk: !!job.allowDesk && activeProject().isHouse, emit, signal,
     steps: [], archives: [], changed: new Set(before), snapshot: new Map(), tests: [], thinking: "", report: "", status: "running", error: null, brain: null, rounds: 0,
     now: started, seen: new Set(), streak: new Map(), withdrawn: new Set(), meter: null, toolChars: 0, header: "", userMsg: null, wrapped: false, peak: 0, budget: 0, maxRounds: 0,
   };
@@ -112,38 +117,43 @@ async function runTask(job, emit, signal, over = {}) {
     if (!ctx.brain.ok) throw new Error(ctx.brain.loading ? `The Coder is still loading (${ctx.brain.line || "the brain"}). Try again in a moment.` : `The Coder is offline (nothing answering at ${ctx.brain.line || "the brain's address"}${ctx.brain.note ? ": " + ctx.brain.note : ""}). Start it with the Start brain switch, Start Workshop.bat, or the brain's own app.`);
     const B = (ctx.budget = promptBudgetOf(ctx.brain.ctx));
     ctx.readChars = Math.min(READ_MAX_CHARS, Math.floor(B * 0.25 * 3.2));               // one read never takes more than a quarter of the window
-    addStep(ctx, { icon: "🧠", label: `Coder connected: ${ctx.brain.model || "coder"}${ctx.brain.ctx ? ` (${ctx.brain.ctx.toLocaleString()} context, ${B.toLocaleString()} for the prompt)` : ""} · ${label}${ctx.allowDesk ? " · Desk open" : ""}${turnNo > 1 ? ` · follow-up ${turnNo}` : ""}` });
+    ctx.compact = isCompactCtx(ctx.brain.ctx); ctx.notes = new CompactNotes();          // Compact Mode: a window of 24,576 or less (workshop_compact.mjs)
+    if (ctx.compact) Object.assign(ctx, { readChars: compactReadChars(B), readLines: COMPACT.readLines, readMaxLines: COMPACT.readMaxLines,
+      maxRounds: compactMaxRounds(ctx.mode, ctx.maxRounds), compactGuard: new CompactLoopGuard() });   // one call a round needs more rounds
+    addStep(ctx, { icon: "🧠", label: `Coder connected: ${ctx.brain.model || "coder"}${ctx.brain.ctx ? ` (${ctx.brain.ctx.toLocaleString()} context, ${B.toLocaleString()} for the prompt${ctx.compact ? " · compact mode" : ""})` : ""} · ${label}${ctx.allowDesk ? " · Desk open" : ""}${turnNo > 1 ? ` · follow-up ${turnNo}` : ""}` });
 
     emit({ type: "status", text: "Pre-flight: searching the Workshop Shelf…" });
     let recall = "";
     try {
-      recall = await io.recall(job.task);
+      recall = await (ctx.compact ? io.recall(job.task, COMPACT.recallCards) : io.recall(job.task));
       const cards = cardsIn(recall);
       addStep(ctx, { icon: "📚", label: `Recalled ${cards.length} cards from Workshop Shelf (pre-flight; librarian stopped, VRAM freed)`, tool: "recall_workshop", input: { query: cut(job.task, 600) }, output: recall, cards });
     } catch (e) { addStep(ctx, { icon: "⚠️", label: `Shelf recall unavailable (${e.message}); continuing without it` }); }
     if (signal.aborted) throw new Error("Stopped.");
 
     const agents = io.readAgents();
-    if (agents && turnNo === 1) addStep(ctx, { icon: "📜", label: "Read Workshop/AGENTS.md (workspace rules)" });
+    if (agents && turnNo === 1) addStep(ctx, { icon: "📜", label: activeProject().isHouse ? "Read Workshop/AGENTS.md (workspace rules)" : `Read the project's AGENTS.md (${activeProject().name})` });
 
     const pinned = [];
-    for (const pin of (job.pins || []).slice(0, 12)) {
+    const pinMax = ctx.compact ? COMPACT.pins : 12;                                     // Compact Mode: 3 pins, each read like read_file
+    for (const pin of (job.pins || []).slice(pinMax)) addStep(ctx, { icon: "⚠️", label: `Pin ${pin} not attached: compact mode attaches ${pinMax} pins at most` });
+    for (const pin of (job.pins || []).slice(0, pinMax)) {
       const m = String(pin).trim().match(/^(.*?)(?::(\d+)(?:-(\d+))?)?$/);
       try {
         const abs = fence(m[1], { allowDesk: ctx.allowDesk });
         const a = Number(m[2]) || 1, b = Number(m[3]) || (m[2] ? a + 60 : 300);
-        const r = readNumbered(abs, a, b, 400, 30000);
+        const r = ctx.compact ? readNumbered(abs, a, b, COMPACT.readMaxLines, ctx.readChars) : readNumbered(abs, a, b, 400, 30000);
         pinned.push(`## ${abs} (lines ${r.a}-${r.b} of ${r.total})\n${r.text}${r.b < r.total ? `(… more lines; use read_file)\n` : ""}`);
         addStep(ctx, { icon: "📌", label: `Pinned ${rel(abs)} (lines ${r.a}-${r.b} of ${r.total})` });
       } catch (e) { addStep(ctx, { icon: e instanceof FenceError ? "🚫" : "⚠️", label: `Pin ${pin} not attached: ${e.message}` }); }
     }
 
     const tools0 = ctx.mode === "build" ? [...READ_TOOLS, ...BUILD_TOOLS] : READ_TOOLS;
-    const tools = isHouse() ? tools0 : publicTools(tools0, { root: DEMO, code: CONFIG.folders.code, app: CONFIG.folders.app });   // the Demo keeps its texts
+    const tools = ctx.compact ? compactTools(ctx.mode, activeProject()) : !activeProject().isHouse ? projectTools(tools0, activeProject()) : isHouse() ? tools0 : publicTools(tools0, { root: DEMO, code: CONFIG.folders.code, app: CONFIG.folders.app });   // the Demo keeps its texts
     const toolsChars = JSON.stringify(tools).length;
     const what = turnNo === 1 ? "Task" : `Follow-up (turn ${turnNo})`;
-    let userText = `# ${what} from ${WHO}\n${job.task}${RECALL_MARK} for this ${turnNo === 1 ? "task" : "follow-up"} (pre-flight, top 5)\n${recall ? cut(recall, 16000) : "(not available)"}${pinned.length ? `\n\n# Files ${WHO} pinned\n${pinned.join("\n\n")}` : ""}`;
-    const system = { role: "system", content: systemPrompt(ctx.mode, agents) };          // the same text every turn of a mode
+    let userText = `# ${what} from ${WHO}\n${job.task}${RECALL_MARK} for this ${turnNo === 1 ? "task" : "follow-up"} (pre-flight, top ${ctx.compact ? COMPACT.recallCards : 5})\n${recall ? cut(recall, ctx.compact ? COMPACT.recallChars : 16000) : "(not available)"}${pinned.length ? `\n\n# Files ${WHO} pinned\n${pinned.join("\n\n")}` : ""}`;
+    const system = { role: "system", content: ctx.compact ? compactSystemPrompt(ctx.mode, agents, activeProject(), { rounds: ctx.maxRounds }) : systemPrompt(ctx.mode, agents) };   // the same text every turn of a mode
     const hasWindow = Array.isArray(thread.messages) && thread.messages.length;
     if (!hasWindow && thread.turns.length) userText = `# Earlier in this thread\n${earlierSummary(thread, 2, ctx.allowDesk)}\n\n${userText}`;
     ctx.userMsg = { role: "user", content: userText, user: true, turn: turnNo };
@@ -160,13 +170,14 @@ async function runTask(job, emit, signal, over = {}) {
       ctx.toolChars = offered === tools ? toolsChars : JSON.stringify(offered).length;
       let est = estimatePrompt(ctx, assemble(messages, ctx));
       if (est >= PRUNE_AT * B) {
-        const was = est, p = pruneBatch(messages, ctx, KEEP_TOOL_RESULTS);
+        const [K1, K2] = ctx.compact ? COMPACT.keep : [KEEP_TOOL_RESULTS, KEEP_TOOL_RESULTS_MIN];   // Compact Mode: 2, then 1 (the newest stays whole)
+        const was = est, p = pruneBatch(messages, ctx, K1);
         est = estimatePrompt(ctx, assemble(messages, ctx));
-        let kept = KEEP_TOOL_RESULTS;
+        let kept = K1;
         if (est >= PRUNE_AT * B) {                                                       // a big parallel batch: go down to the last 2
-          const q = pruneBatch(messages, ctx, KEEP_TOOL_RESULTS_MIN);
+          const q = pruneBatch(messages, ctx, K2);
           for (const k of ["stubbed", "args", "trimmed"]) p[k] += q[k];
-          est = estimatePrompt(ctx, assemble(messages, ctx)); kept = KEEP_TOOL_RESULTS_MIN;
+          est = estimatePrompt(ctx, assemble(messages, ctx)); kept = K2;
         }
         if (p.stubbed || p.args || p.trimmed) addStep(ctx, { icon: "🗂️", label: `Pruned ${p.stubbed} older tool output${p.stubbed === 1 ? "" : "s"} in one sweep, keeping the last ${kept} tool results${p.args ? ` (+${p.args} old edit texts)` : ""}${p.trimmed ? ` (+${p.trimmed} earlier recalls)` : ""}: context ${pctOf(was, B)}% → ${pctOf(est, B)}%` });
       }
@@ -189,18 +200,23 @@ async function runTask(job, emit, signal, over = {}) {
         messages.push(note); record(note);
         ctx.toolChars = 0;
         est = estimatePrompt(ctx, assemble(messages, ctx));
-        for (const [keep, hard] of [[1, false], [0, false], [0, true]]) {                    // the report must fit: shrink harder if needed
+        // the report must fit: shrink harder if needed. Compact Mode trims this turn's recall and pins before the newest
+        // tool result, so that result is the last thing to go
+        for (const st of ctx.compact ? [[1, false], "recall", [0, false], [0, true]] : [[1, false], [0, false], [0, true], "recall"]) {
           if (est <= 0.97 * B) break;
-          const p = pruneBatch(messages, ctx, keep, hard);
+          if (st === "recall") {
+            if (String(ctx.userMsg.content).includes(RECALL_MARK)) {
+              ctx.userMsg.content = ctx.userMsg.content.split(RECALL_MARK)[0] + "\n\n[this turn's recall and pins trimmed so the report fits]";
+              est = estimatePrompt(ctx, assemble(messages, ctx));
+            }
+            continue;
+          }
+          const p = pruneBatch(messages, ctx, st[0], st[1]);
           est = estimatePrompt(ctx, assemble(messages, ctx));
           if (p.stubbed) addStep(ctx, { icon: "🗂️", label: `Pruned ${p.stubbed} more tool outputs so the report fits: context now ${pctOf(est, B)}%` });
         }
-        if (est > 0.97 * B && String(ctx.userMsg.content).includes(RECALL_MARK)) {
-          ctx.userMsg.content = ctx.userMsg.content.split(RECALL_MARK)[0] + "\n\n[this turn's recall and pins trimmed so the report fits]";
-          est = estimatePrompt(ctx, assemble(messages, ctx));
-        }
       } else if (!ctx.wrapped && (est >= WRAP_AT * B || left <= 2)) {
-        const note = { role: "user", note: true, content: `Wrap-up: ${left <= 2 ? `${left} tool round${left === 1 ? "" : "s"} left` : `the window is ${pctOf(est, B)}% full`}. Finish the step you are on (apply the edit, or run the one test that matters), then write the Lead Report.` };
+        const note = { role: "user", note: true, content: `Wrap-up: ${left <= 2 ? `${left} tool round${left === 1 ? "" : "s"} left` : `the window is ${pctOf(est, B)}% full`}. Finish the step you are on (apply the edit, or run the one test that matters), then write the Lead Report.${ctx.compact ? ` ${WRAP_LINE}` : ""}` };
         messages.push(note); record(note);
         ctx.wrapped = true;
         est = estimatePrompt(ctx, assemble(messages, ctx));
@@ -213,17 +229,32 @@ async function runTask(job, emit, signal, over = {}) {
       const out = assemble(messages, ctx);
       const r = await io.chat(out, forced ? null : offered, ctx);
       if (Number.isFinite(r.usage?.prompt)) { ctx.meter = { tokens: r.usage.prompt, chars: charsOf(out) + (forced ? 0 : ctx.toolChars) }; ctx.peak = Math.max(ctx.peak, r.usage.prompt); emit({ type: "meter", est: r.usage.prompt, peak: ctx.peak, budget: B }); }
-      if (!r.toolCalls?.length || forced) { final = r.text; ctx.finalReasoning = r.reasoning || ""; cutOff = r.cutOff; break; }
+      if (!r.toolCalls?.length || forced) {                                                // Compact Mode: a forced report of raw tool calls is asked once more
+        const g = forced && ctx.compact ? await guardFinalReport(r, { ctx, messages, io, B, record, step: (s) => addStep(ctx, s), assemble, estimatePrompt, pruneBatch }) : { text: r.text, r };
+        final = g.text; ctx.finalReasoning = g.r.reasoning || ""; cutOff = g.r.cutOff; break;
+      }
       ctx.rounds = round + 1;
       if (r.text) addStep(ctx, { icon: "💬", label: `Coder: ${r.text.replace(/\s+/g, " ").slice(0, 140)}`, output: r.text });
       const asst = { role: "assistant", content: r.text || "", tool_calls: r.toolCalls, turn: turnNo };
       if (r.reasoning) asst.reasoning_content = redact(r.reasoning);
       messages.push(asst); record(asst);
-      for (const call of r.toolCalls) {
+      // Compact Mode: one call per assistant turn (save_note may ride along with one other); every other call still gets
+      // its own role "tool" reply, in order, so the request stays valid
+      const runIdx = ctx.compact ? compactPick(r.toolCalls) : null, offeredNames = ctx.compact ? new Set(tools.map((t) => t.function.name)) : null;
+      let skipped = 0;
+      for (const [ci, call] of r.toolCalls.entries()) {
         const name = call.function.name;
         let args = {}, out = null, key = null;
         if (signal.aborted) out = { content: `Stopped by ${WHO} before this tool ran.` };
         else { try { args = JSON.parse(call.function.arguments || "{}"); if (!args || typeof args !== "object") args = {}; } catch { out = { content: "Error: the tool arguments were not valid JSON." }; } }
+        if (!out && runIdx && !runIdx.has(ci)) { out = { content: SKIP_MSG, skip: true }; skipped++; }
+        if (!out && ctx.compact && !offeredNames.has(name)) out = { content: `Error: ${name} is not available in compact mode. Use one of: ${[...offeredNames].join(", ")}.`, usageError: true };
+        if (!out && ctx.compact && name === "save_note") {
+          const said = ctx.notes.save(args.key, args.note);
+          ctx.compactGuard.noteToolResult("save_note", ctx.notes.size);
+          out ={ content: said, label: said.startsWith("Saved") ? `📝 Saved note: ${said.match(/^Saved note "(.*)" \(/)[1]}` : `⚠️ save_note: ${said}` };
+        }
+        if (!out && ctx.compact) out = guardCall(ctx, name, args, messages);              // a repeat read, or recall_workshop past its cap
         if (!out && ctx.withdrawn.has(name)) out = { content: "", repeat: true };           // called anyway while switched off
         if (!out && TRACKED.has(name)) {
           key = callKey(name, args);
@@ -233,6 +264,7 @@ async function runTask(job, emit, signal, over = {}) {
           emit({ type: "status", text: `Running ${name}…` });
           out = name === "read_turn" ? readTurn(thread, args, ctx) : await io.runTool(name, args, ctx);
           if (key && !out.usageError && !out.blocked) ctx.seen.add(key);                    // a refused call is not a run
+          if (ctx.compact) afterTool(ctx, name, args, out, call.id);                          // the lines returned, edits, and the save_note tip
           if ((name === "edit_file" || name === "write_file") && out.ok) { ctx.seen.clear(); ctx.streak.clear(); ctx.withdrawn.clear(); }   // files changed: every read and test may run again
         }
         if (out.repeat || out.usageError) {                                                  // blocked: count it, and redirect at 2 in a row
@@ -242,19 +274,21 @@ async function runTask(job, emit, signal, over = {}) {
             if (off) ctx.withdrawn.add(name);
             out = { content: hardRedirect(name, n, ctx.mode, off), label: `⛔ ${name} blocked ${n} times in a row; told the Coder to stop calling it${off ? " (run_test switched off until a file changes)" : ""}` };
           }
-        } else if (!out.blocked) ctx.streak.set(name, 0);
+        } else if (!out.blocked && !out.skip) ctx.streak.set(name, 0);
         const shownInput = { ...args };
         if (typeof shownInput.content === "string" && shownInput.content.length > 600) shownInput.content = shownInput.content.slice(0, 600) + ` … (${shownInput.content.length} characters)`;
-        if (out.steps) for (const s of out.steps) addStep(ctx, { ...s, tool: name, input: shownInput });
+        if (out.skip) { /* counted once below */ }
+        else if (out.steps) for (const s of out.steps) addStep(ctx, { ...s, tool: name, input: shownInput });
         else {
           const icon = out.label ? out.label.match(/^\S+/)[0] : String(out.content).startsWith("Error") ? "⚠️" : "🔧";
           const text = out.label ? out.label.replace(/^\S+\s+/, "") : `${name}: ${String(out.content).split("\n")[0].slice(0, 140)}`;
           addStep(ctx, { icon, label: text, tool: name, input: shownInput, output: out.content, diff: out.diff, cards: out.cards });
         }
         if (out.test) ctx.tests.push(out.test);
-        const tm = { role: "tool", tool_call_id: call.id, content: cut(out.content, TOOL_MSG_CAP), tool: name, args: smallArgs(args), key, turn: turnNo };
-        messages.push(tm); record({ ...tm, content: out.content });
+        const tm = { role: "tool", tool_call_id: call.id, content: ctx.compact ? compactResult(out.content, out.nudge) : cut(out.content, TOOL_MSG_CAP), tool: name, args: smallArgs(args), key, turn: turnNo };
+        messages.push(tm); record({ ...tm, content: out.content + (out.nudge || "") });
       }
+      if (skipped) addStep(ctx, { icon: "⏭️", label: `Skipped ${skipped} extra tool call${skipped === 1 ? "" : "s"} in that turn (compact mode runs one at a time)` });
       if (signal.aborted) throw new Error("Stopped.");
     }
     ctx.report = final || "(The Coder returned an empty report.)";
@@ -337,7 +371,7 @@ function composeReport(ctx, job, started, finished, thread) {
     L.push("", "## Tests & checks (raw)");
     for (const t of ctx.tests) L.push(`**${t.name}: ${t.summary || (t.ok ? "OK" : "FAILED")}${t.sandboxed ? " (sandboxed)" : ""}**`, F + "text", tail(t.out || "", 3000).trim(), F);
   }
-  L.push("", `_Thread saved as Workshop\\Sessions\\${ctx.id}.json_`);
+  L.push("", activeProject().isHouse ? `_Thread saved as Workshop\\Sessions\\${ctx.id}.json_` : `_Thread saved as ${W.join(activeProject().sessionsDir, ctx.id + ".json")}_`);
   return redact(L.join("\n"));
 }
 

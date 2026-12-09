@@ -100,6 +100,9 @@ function makeFence(FENCE) {
     // Pass 5A (Nov 21, 2026): a thread deleted from the Library moves, word-for-word record and all, into
     // <archive>\deleted-threads\, so that folder is closed to the tools just like Sessions (reading, listing and searching)
     if (isArchive && segs[D + 1] === "deleted-threads") no(`${original[D]}\\deleted-threads holds deleted Workshop threads, word for word like Sessions; tools don't open it.`);
+    // Multi-Project Workspaces (Dec 7, 2026): Workshop\Projects\ holds every other project's settings, threads, Shelf and
+    // backups; the Lead reads and writes them itself, no tool opens them (a project.json changed by a tool could widen a fence)
+    if (under(APP + "\\projects")) no(`${FENCE.app}\\Projects holds the Workshop's project records (settings, threads, Shelf, backups); tools don't open it.`);
     if (opts.write) {
       if (isArchive) no("The Archive is written only by the Workshop's own automatic backups.");
       if (under(APP + "\\index") || under(APP + "\\shelf")) no("The Workshop Shelf and its Index are built by build_workshop_shelf.mjs only.");
@@ -137,6 +140,15 @@ function makeFence(FENCE) {
   const rel = (abs) => (abs.toLowerCase().startsWith(FENCE.rootLow + "\\") ? abs.slice(FENCE.root.length + 1).replace(/\\/g, "/") : abs.replace(/\\/g, "/"));
   return { lexical, rules, fence, fenceOk, rel };
 }
-const { lexical, rules, fence, fenceOk, rel } = makeFence(LIVE_FENCE);
+// the Demo's fence, and the one in use: the Demo's, or the active project's (workshop_projects.mjs switches it). Every
+// tool calls these five, so a project switch moves them all at once.
+const HOUSE_FENCE = Object.freeze(makeFence(LIVE_FENCE));
+let CURRENT = HOUSE_FENCE;
+const setActiveFence = (f) => { CURRENT = f || HOUSE_FENCE; };
+const lexical = (p) => CURRENT.lexical(p);
+const rules = (abs, opts) => CURRENT.rules(abs, opts);
+const fence = (p, opts) => CURRENT.fence(p, opts);
+const fenceOk = (p, opts) => CURRENT.fenceOk(p, opts);
+const rel = (abs) => CURRENT.rel(abs);
 
-export { FenceError, fence, fenceOk, isAppOwn, lexical, makeFence, rel, rules };
+export { FenceError, HOUSE_FENCE, fence, fenceOk, isAppOwn, lexical, makeFence, rel, rules, setActiveFence };

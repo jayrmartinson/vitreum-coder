@@ -35,6 +35,12 @@ import { diffTests } from "./workshop_selftest_diff.mjs";
 import { bundlesTests } from "./workshop_selftest_bundles.mjs";
 import { qwen4CatalogTests } from "./workshop_selftest_qwen4_catalog.mjs";
 import { harnessInstallTests } from "./workshop_selftest_harness_install.mjs";
+import { projectsTests } from "./workshop_selftest_projects.mjs";
+import { projects2Tests } from "./workshop_selftest_projects2.mjs";
+import { modelsTests } from "./workshop_selftest_models.mjs";
+import { modalTests } from "./workshop_selftest_modal.mjs";
+import { compactTests } from "./workshop_selftest_compact.mjs";
+import { presenceTests } from "./workshop_selftest_presence.mjs";
 
 // ======================================================================================================================
 // 11. SELF-TEST (no brain, no files changed)
@@ -165,6 +171,15 @@ async function selfTest() {
   await qwen4CatalogTests(check);
   // ---- one-click harness install and the Dec 6, 2026 audit fixes (no npm, no network) ----
   await harnessInstallTests(check);
+  // ---- Multi-Project Workspaces and Python tests (Dec 7, 2026): a throwaway project, the switch and back to the Demo ----
+  // ---- the page's own questions (vConfirm / vPrompt / vAlert, Dec 8, 2026): no browser confirm/prompt/alert left ----
+  await modalTests(check);
+  // ---- Compact Mode (Dec 8, 2026): windows of 24,576 or less; made-up Coder, and bigger windows exactly as before ----
+  await compactTests(check);
+  // ---- presence_penalty in Settings → Advanced, and Compact Mode up to 24k (Dec 8, 2026) ----
+  await presenceTests(check);
+  // the simple New Project window, Python detection and Settings → Coder Models (Dec 7, 2026) run inside its throwaway folder
+  await projectsTests(check, async (c, ctx) => { await projects2Tests(c, ctx); await modelsTests(c, ctx); });
   console.log(`\n${pass} passed, ${fail} failed`);
   return fail === 0;
 }

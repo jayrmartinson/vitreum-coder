@@ -1,7 +1,7 @@
 // workshop_coder.mjs — 5. talking to the Coder (llama.cpp, Ollama, LM Studio or another OpenAI-style server, picked in
 // Settings): status, streaming chat, text tool calls
 // Part of the Workshop Lead; the program starts from workshop_lead.mjs (split from one file on Nov 20, 2026).
-import { MAX_TOKENS, W } from "./workshop_consts.mjs";
+import { MAX_TOKENS, W, outputBudgetOf } from "./workshop_consts.mjs";
 import { live } from "./workshop_config.mjs";
 import { brainInfoFor, chatRequest, ollamaLine, readKey, scrub } from "./workshop_backends.mjs";
 
@@ -72,8 +72,12 @@ function usageOf(usage, timings) {
   return { prompt, completion };
 }
 
+// max_tokens: an explicit opts.maxTokens (the Thread Desk fold's 900, the memory keeper's cards) as given; else the answer room
+// for the same window the prompt budget used (ctx.brain.ctx, what promptBudgetOf got in workshop_run.mjs; Dec 8, 2026), so
+// prompt + answer fit it; MAX_TOKENS when the window is not known
+const answerRoom = (ctx, opts) => opts.maxTokens || (Number(ctx && ctx.brain && ctx.brain.ctx) > 0 ? outputBudgetOf(ctx.brain.ctx) : MAX_TOKENS);
 async function chat(messages, tools, ctx, opts = {}) {
-  const body = { model: "coder", messages, stream: true, max_tokens: opts.maxTokens || MAX_TOKENS, stream_options: { include_usage: true } };
+  const body = { model: "coder", messages, stream: true, max_tokens: answerRoom(ctx, opts), stream_options: { include_usage: true } };
   if (tools) { body.tools = tools; body.tool_choice = "auto"; }
   const b = opts.backend || live().backend, key = readKey(b), rq = chatRequest(b, body, key);
   const res = await fetch(rq.url, { method: "POST", headers: rq.headers, body: rq.body, signal: ctx.signal });
@@ -140,4 +144,4 @@ async function chat(messages, tools, ctx, opts = {}) {
   return { text: text.trim(), reasoning: reasoning.trim(), toolCalls, cutOff: finish === "length", usage: usageOf(usage, timings) };
 }
 
-export { brainInfo, chat, stripUnquotedEndThink, textToolCalls, thinkSplitter, usageOf };
+export { answerRoom, brainInfo, chat, stripUnquotedEndThink, textToolCalls, thinkSplitter, usageOf };

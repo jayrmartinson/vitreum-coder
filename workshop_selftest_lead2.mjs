@@ -195,7 +195,8 @@ async function leadTests2(check) {
   check("usage: else timings.prompt_n + cache_n", usageOf(null, { prompt_n: 10, cache_n: 90 }).prompt === 100, usageOf(null, { prompt_n: 10, cache_n: 90 }).prompt);
   const ctxE = { meter: { tokens: 1000, chars: 3200 }, toolChars: 0 };
   check("estimate: real count + 3.2 characters per token since", estimatePrompt(ctxE, [{ role: "tool", content: "y".repeat(3200 - 24 + 6400) }]) === 3000, estimatePrompt(ctxE, [{ role: "tool", content: "y".repeat(3200 - 24 + 6400) }]));
-  check("budget: n_ctx minus the answer room", promptBudgetOf(65536) === 65536 - MAX_TOKENS && promptBudgetOf(32768) === 32768 - MAX_TOKENS, "");
+  // Dec 8, 2026: the answer room scales with the window (a quarter, up to MAX_TOKENS), so 32k keeps 24,576 for the prompt
+  check("budget: n_ctx minus the answer room", promptBudgetOf(65536) === 65536 - MAX_TOKENS && promptBudgetOf(32768) === 32768 - 8192 && promptBudgetOf(0) === 32768 - MAX_TOKENS, "");
   check("caps: read_file up to 450 lines; search/test outputs ~8,000", READ_MAX_LINES === 450 && OUT_CAP === 8000 && headTail("z".repeat(20000), OUT_CAP).length < OUT_CAP + 80, "");
   check("callKey: same read spelled two ways", callKey("read_file", { path: "Program/home.mjs" }) === callKey("read_file", { path: "D:\\Demo\\Program\\home.mjs", start_line: 1, end_line: 250 }), "");
   check("callKey: different lines are different calls", callKey("read_file", { path: "Program/home.mjs", start_line: 251 }) !== callKey("read_file", { path: "Program/home.mjs" }), "");

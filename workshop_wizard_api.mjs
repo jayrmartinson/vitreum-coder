@@ -27,6 +27,7 @@ import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { byOllamaTag, byUrl, catalogFor, recommendCustom } from "./workshop_catalog.mjs";
+import { modelParams } from "./workshop_gguf_params.mjs";
 import { DEFAULT_URLS, FENCE, baseUrlFor, live } from "./workshop_config.mjs";
 import { readCapped } from "./workshop_cards.mjs";
 import { backendStatus, findServerIn, installEngine, installService, startService } from "./workshop_wizard_engine.mjs";
@@ -317,13 +318,15 @@ function readGgufMeta(filePath) {
       const k = readStr();
       if (k === null || !need(4)) break;
       const vt = buf.readUInt32LE(pos); pos += 4;
-      const want = k === "general.architecture" || /\.(context_length|block_count|embedding_length|attention\.head_count|attention\.head_count_kv|attention\.key_length|attention\.value_length|full_attention_interval)$/.test(k);
+      const want = k === "general.architecture" || k === "general.parameter_count" || k === "general.size_label" || /\.(context_length|block_count|embedding_length|attention\.head_count|attention\.head_count_kv|attention\.key_length|attention\.value_length|full_attention_interval)$/.test(k);
       const v = readVal(vt, want);
       if (v === undefined) break;
       if (want && v !== null) meta[k] = v;
     }
     const arch = typeof meta["general.architecture"] === "string" ? meta["general.architecture"] : "";
-    if (!arch) return {};
+    // how big the model is (Dec 7, 2026; workshop_gguf_params.mjs), when the header says so before the first 128 KB run out
+    const params = { paramCount: Number(meta["general.parameter_count"]) || 0, sizeLabel: typeof meta["general.size_label"] === "string" ? meta["general.size_label"] : "" };
+    if (!arch) return params;
     const g = (k) => Number(meta[`${arch}.${k}`]) || 0;
     const maxCtx = g("context_length"), layers = g("block_count"), heads = g("attention.head_count"), embd = g("embedding_length");
     const kvHeads = g("attention.head_count_kv") || heads;
@@ -332,7 +335,7 @@ function readGgufMeta(filePath) {
     const interval = g("full_attention_interval");
     const kvLayers = interval > 1 ? Math.ceil(layers / interval) : layers;
     const kvMB = kvLayers > 0 && kvHeads > 0 && keyLen > 0 ? Math.max(4, Math.round((kvLayers * kvHeads * (keyLen + valLen) * 1.0625) / 1024)) : 0;
-    return { arch, maxCtx, kvMB };
+    return { arch, maxCtx, kvMB, ...params };
   } catch { return {}; }
   finally { if (fd >= 0) try { closeSync(fd); } catch {} }
 }
@@ -355,8 +358,9 @@ function modelFile(p, { exists = existsSync, stat = statSync } = {}) {
         if (found > 1) totalBytes = sum;
       }
     }
-    const meta = stat === statSync ? readGgufMeta(s) : {};
-    return { ok: true, sizeGB: Math.round(totalBytes / 107374182.4) / 10, ...(meta.maxCtx ? { maxCtx: meta.maxCtx } : {}), ...(meta.kvMB ? { kvMB: meta.kvMB } : {}) };
+    const meta = stat === statSync ? readGgufMeta(s) : {}, sizeGB = Math.round(totalBytes / 107374182.4) / 10;
+    const pr = modelParams({ paramCount: meta.paramCount, sizeLabel: meta.sizeLabel, fileName: s, sizeGB });       // { paramsB, paramsSource }
+    return { ok: true, sizeGB, ...(meta.maxCtx ? { maxCtx: meta.maxCtx } : {}), ...(meta.kvMB ? { kvMB: meta.kvMB } : {}), ...(pr.paramsB ? pr : {}) };
   } catch { return { ok: false, sizeGB: 0 }; }
 }
 
@@ -425,7 +429,7 @@ async function wizardRoute(req, u, json, gpus, jobs = JOBS) {
       if (info.ok) {
         const g = typeof gpus === "function" ? await gpus() : [];
         const hw = { gpus: g.map((x) => ({ idx: x.idx, totalMB: x.total, freeMB: x.free })), ramGB: os.totalmem() / 1073741824 };
-        const fit = recommendCustom({ sizeGB: info.sizeGB, maxCtx: info.maxCtx, kvMB: info.kvMB }, hw);
+        const fit = recommendCustom({ sizeGB: info.sizeGB, maxCtx: info.maxCtx, kvMB: info.kvMB, paramsB: info.paramsB }, hw);
         info.rec = fit.rec; info.fit = fit.fit; info.summary = fit.summary;
       }
       json(200, info);

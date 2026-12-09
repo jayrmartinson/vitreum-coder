@@ -100,6 +100,7 @@ function showBackendRows(type) {
   $("sPresetRow").hidden = type !== "llamacpp";
   $("sModelRow").hidden = type === "llamacpp"; $("sCtxRow").hidden = type === "llamacpp";
   $("sKeyRow").hidden = type !== "openai-compat";
+  modelsReset();                                                               // Coder Models (workshop_page_script_models.mjs)
 }
 function fillGeneral() {
   const c = setDraft, be = c.backend;
@@ -153,8 +154,9 @@ async function harnessInstall() {
 }
 $("sHarnessInstall").onclick = harnessInstall; $("aHnInstall").onclick = harnessInstall;
 function harnessFill() {
+  projSafetyFill();                                                             // a project's own Safety (workshop_page_script_projects.mjs)
   $("aHnUrl").value = setDraft.harness.externalUrl || ""; $("aHnCmd").value = setDraft.harness.externalCmd || ""; msg("aHnOut", ""); msg("aRulesMsg", "");
-  api("/api/rules").then((r) => r.json()).then((j) => { $("aRules").value = j.text || ""; }).catch((e) => msg("aRulesMsg", e.message, "err"));
+  api("/api/rules").then((r) => r.json()).then((j) => { $("aRules").value = j.text || ""; projRulesNote(j); }).catch((e) => msg("aRulesMsg", e.message, "err"));
 }
 $("aHnTest").onclick = async () => {
   const out = $("aHnOut"), type = $("sHarness").value; out.className = "probeout"; out.textContent = t("probe.asking");
@@ -259,7 +261,7 @@ $("sOptimize").onclick = async () => {
       pp: winner.pp != null ? winner.pp + " tok/s" : "n/a",
       tg: winner.tg != null ? winner.tg + " tok/s" : "n/a"
     });
-    if (confirm(ask)) {
+    if (await vConfirm({ title: t("opt.applyTitle"), message: ask, confirmLabel: t("opt.apply") })) {
       msg("sMsg", t("opt.saving", { key: pr.key }), "ok");
       let saved = false;
       try {
@@ -337,6 +339,7 @@ function settingsPatch(d) {
 }
 $("sSave").onclick = async () => {
   genCollect(); advCollect();
+  if (!(await projSafetySave(true))) return;                                    // a project's own Safety first (POST /api/projects/update)
   const langWas = SET.config.language, skinWas = SET.config.skin || "";
   $("sSave").disabled = true; msg("sMsg", t("set.saving"));
   try {

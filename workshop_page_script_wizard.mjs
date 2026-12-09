@@ -46,6 +46,8 @@ function refreshLocaleUi() {
     if (wiz.step === 4) wizSummary();
   }
   if (typeof setThreadBar === "function") setThreadBar();
+  if (typeof projLocaleRefresh === "function") projLocaleRefresh();               // Projects (v1.1)
+  if (typeof modelsRender === "function") modelsRender();                         // Settings → General → Coder Models (v1.1)
   if (typeof setKeyPref === "function") setKeyPref();
   if (typeof renderList === "function") renderList();
   if (setOpen && setDraft) {

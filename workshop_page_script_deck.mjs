@@ -197,7 +197,7 @@ function finishTurn(el, reply, copy, id) {
   const a = el.querySelector(".actions"); a.hidden = false;
   a.querySelector(".cr").onclick = async (e) => flash(e.currentTarget, await copyText(reply), t("turn.copyReply"));
   a.querySelector(".adv").onclick = async (e) => flash(e.currentTarget, await copyText(copy), COPY_REPORT);
-  const sv = a.querySelector(".saved"); sv.title = t("turn.savedIn", { path: "Workshop\\Sessions\\" + id + ".json" }); sv.setAttribute("aria-label", sv.title);
+  const sv = a.querySelector(".saved"); sv.title = t("turn.savedIn", { path: (I18N.vars.sessions || "") + id + ".json" }); sv.setAttribute("aria-label", sv.title);
 }
 // ---- Rewind (Dec 5, 2026; POST /api/session/undo, workshop_snapshots.mjs): a turn that changed files shows how many;
 // the thread's latest such turn gets a one-click Undo Last Turn. A file changed since the turn asks first (the conflict list),
@@ -223,7 +223,7 @@ async function undoTurn(b) {
   try {
     let x = await go(false);
     if (!x.r.ok && x.j.conflict) {
-      if (!confirm(t("undo.conflict", { files: (x.j.conflicts || []).map((f) => "  • " + f).join("\n") }))) { b.disabled = false; state(t("undo.cancelled")); return; }
+      if (!(await vConfirm({ title: t("undo.title"), message: t("undo.conflict", { files: (x.j.conflicts || []).map((f) => "  • " + f).join("\n") }), confirmLabel: t("undo.anyway"), danger: true }))) { b.disabled = false; state(t("undo.cancelled")); return; }
       x = await go(true);
     }
     if (!x.r.ok) throw new Error(x.j.error || "HTTP " + x.r.status);

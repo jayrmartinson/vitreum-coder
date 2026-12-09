@@ -27,6 +27,8 @@ import { EngineUpdateError, applyEngineUpdate, checkEngineUpdate } from "./works
 import { readRaw, saveConfig } from "./workshop_config_store.mjs";
 import { profilesForPage, swapBrainProfile } from "./workshop_brain_profiles.mjs";
 import { pageSkin, skinRoute } from "./workshop_skins.mjs";
+import { activeProject } from "./workshop_projects.mjs";
+import { keeperOptsFor, projectPageVars, projectsRoute } from "./workshop_projects_api.mjs";
 
 let active = null, benchBusy = false, engineBusy = false, swapBusy = false;   // swapBusy: a Brain Profile swap is under way (Dec 5, 2026)
 let keeper = null;
@@ -148,7 +150,9 @@ function assetFor(pathname, dir = path.join(APP_DIR, "assets"), join = path.join
 // the brain picked in Settings)
 const pageI18n = () => { const c = live(), loc = loadLocale(c.language), l = label(c.backend);
   return safeJson({ lang: loc.lang, dict: loc.dict, vars: { brainPort: l.port, brainLine: l.line, leadPort: PORT, cardsFile: `${c.folders.app}\\prompt_cards.json`, firstRun: needsSetup(),
-    desk: FENCE.companions.size > 0, recall: recallAvailable(), sessions: SESSIONS + "\\", deletedThreads: DELETED_THREADS, harness: { type: c.harness.type, label: LABELS[c.harness.type] || c.harness.type, external: c.harness.type !== "builtin" } } }); };
+    desk: FENCE.companions.size > 0, recall: recallAvailable(), sessions: activeProject().sessionsDir + "\\", deletedThreads: DELETED_THREADS, harness: { type: c.harness.type, label: LABELS[c.harness.type] || c.harness.type, external: c.harness.type !== "builtin" }, ...projectPageVars() } }); };
+// Multi-Project Workspaces (Dec 7, 2026): a project switch restarts the memory keeper on that project's folders
+function restartKeeper() { try { keeper?.stop(); } catch {} keeper = createMemoryKeeper({ isBusy: () => !!active, ...keeperOptsFor() }); keeper.start(); }
 function startServer() {
   keeper = createMemoryKeeper({ isBusy: () => !!active });
   keeper.start();
@@ -364,6 +368,7 @@ function startServer() {
         finally { finished = true; active = null; keeper?.endLiveTurn(); res.end(); }
         return;
       }
+      if (await projectsRoute(req, u, json, { busy: () => !!active || benchBusy || swapBusy || engineBusy, restartKeeper, readBody })) return;   // /api/projects…
       if (await settingsRoute(req, u, json, gpus)) return;                     // /api/config, /api/hardware, /api/backend/probe
       if (await wizardRoute(req, u, json, gpus)) return;                       // /api/wizard/... (catalog, download, pull, llama-server)
       return json(404, { error: "not found" });
