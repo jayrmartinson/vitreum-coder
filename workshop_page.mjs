@@ -96,10 +96,10 @@ const PAGE_MARKUP = String.raw`</style><style id="palCss">/*__PALETTE__*/</style
   </div>
   <button id="stopBrain" type="button" class="breaker" title="Stops the Coder and the Workshop librarian. Two clicks: the first arms the switch, the second throws it." data-i18n-title="brain.stopTitle">
     <span class="ks" aria-hidden="true"><i class="kglow"></i><i class="kimg on"></i><i class="kimg off"></i></span>
-    <span class="tape crim bv" id="brkText">Stop brain click twice</span>
+    <span class="tape crim bv" id="brkText">Stop model click twice</span>
   </button>
 </header>
-<div class="brainpop" id="brainPop" role="listbox" tabindex="-1" aria-label="Brain profiles" data-i18n-aria="brain.swapTitle" hidden></div>
+<div class="brainpop" id="brainPop" role="listbox" tabindex="-1" aria-label="Model profiles" data-i18n-aria="brain.swapTitle" hidden></div>
 <div class="body">
   <aside id="side" aria-label="Threads">
     <svg class="sidewood" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pWalnut)"></rect></svg>

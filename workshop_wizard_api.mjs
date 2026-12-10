@@ -31,6 +31,7 @@ import { modelParams } from "./workshop_gguf_params.mjs";
 import { DEFAULT_URLS, FENCE, baseUrlFor, live } from "./workshop_config.mjs";
 import { readCapped } from "./workshop_cards.mjs";
 import { backendStatus, findServerIn, installEngine, installService, startService } from "./workshop_wizard_engine.mjs";
+import { DL_DEFAULTS, parallelDownload } from "./workshop_wizard_dl.mjs";
 import { BrowseError, browse, canBrowse } from "./workshop_wizard_browse.mjs";
 
 const W = path.win32;
@@ -92,7 +93,7 @@ function downloadPlan(entry, dest) {
 }
 
 // ---- one job at a time: a download or an Ollama pull ----
-function makeJobs({ fetchImpl = fetch, hostOk = (u) => u.protocol === "https:" && HF_HOST.test(u.hostname), maxHops = 6 } = {}) {
+function makeJobs({ fetchImpl = fetch, hostOk = (u) => u.protocol === "https:" && HF_HOST.test(u.hostname), maxHops = 6, threads = DL_DEFAULTS.threads, chunkBytes = DL_DEFAULTS.chunkBytes, minParallelBytes = DL_DEFAULTS.minParallelBytes } = {}) {
   let job = { state: "idle" };
   const view = () => { const { ac, _win, ...v } = job; return { ...v, pct: v.total ? Math.min(100, Math.floor((v.bytes || 0) * 1000 / v.total) / 10) : null }; };
   const busy = () => job.state === "running";
@@ -115,7 +116,7 @@ function makeJobs({ fetchImpl = fetch, hostOk = (u) => u.protocol === "https:" &
         u = new URL(loc, u); continue;
       }
       if (!r.ok || !r.body) no(`the download server answered ${r.status}`, 502);
-      return { r, expect };
+      return { r, expect, finalUrl: u.href };
     }
     no("too many redirects", 502);
   }
@@ -153,10 +154,17 @@ function makeJobs({ fetchImpl = fetch, hostOk = (u) => u.protocol === "https:" &
           j.bytes += p.bytes; verified = false; continue;
         }
         part = p.path + ".part"; ref.out = null;
-        const { r, expect } = await open(p.url, ac.signal);
+        const { r, expect, finalUrl } = await open(p.url, ac.signal);
         const len = Number(r.headers.get("content-length")) || 0;
         if (n === 1) j.total = len || expect.size || j.total;
-        const { bytes, sha } = await streamTo(r, part, j, ref);
+        let bytes, sha;
+        const ranges = String(r.headers.get("accept-ranges") || "").toLowerCase().includes("bytes");
+        if (ranges && len >= minParallelBytes) {
+          try { await r.body?.cancel(); } catch {}
+          ({ bytes, sha } = await parallelDownload({ url: finalUrl, total: len, part, signal: ac.signal, fetchImpl, hostOk, maxHops, threads, chunkBytes, onBytes: (nb) => { j.bytes = Math.max(0, j.bytes + nb); if (nb > 0) speed(j, nb); } }));
+        } else {
+          ({ bytes, sha } = await streamTo(r, part, j, ref));
+        }
         const want = len || expect.size;
         if (want && bytes !== want) no(`the download stopped early (${bytes} of ${want} bytes)`, 502);
         if (n > 1 && p.bytes && bytes !== p.bytes) no(`${p.file} is not the catalog's size (${bytes} of ${p.bytes} bytes); it was removed`, 502);
@@ -216,7 +224,7 @@ function findLlamaServer(given, { root = live().root, app = path.join(live().roo
   }
   const j = isWin ? W.join : path.join;
   // the wizard's own install first (<app>\bin\llama-cpp\, where installEngine unpacks; Pass 4B: this was <app>\llama-cpp),
-  // also when the release keeps it one folder down; then the setting, the Demo's Program\ folder and the older spots
+  // also when the release keeps it one folder down; then the setting, the House's Program\ folder and the older spots
   const own = j(app, "bin", "llama-cpp");
   const spots = [j(own, exe), exists(own) ? nested(own, 2) : "", configured, j(root, "Program", "llama-cpp", exe), j(app, "llama-cpp", exe), j(root, "llama-cpp", exe)];
   if (isWin && env.LOCALAPPDATA) spots.push(W.join(env.LOCALAPPDATA, "Microsoft", "WinGet", "Links", exe));   // winget install llama.cpp

@@ -67,6 +67,18 @@ function stopPortSync(port) {
   } catch { return []; }
 }
 let lastStartAt = 0;
+// Mutable ownership flag: starts from BRAIN_OWNED (--brain-owned) and flips to true in startBrain once this Lead
+// process spawns its own llama.cpp server, so shutdown/exit can stop whatever we started, by PID only.
+let brainOwned = BRAIN_OWNED;
+// Which port to stop on exit: the current llamacpp backend's port when there is one, else the default brain port.
+function ownedBrainPort() {
+  const b = live().backend;
+  if (b?.type === "llamacpp") return label(b).port || BRAIN_PORT;
+  return BRAIN_PORT;
+}
+// Pure helper (exported for unit tests): should shutdown/exit stop a backend on its port? Only when this process owns
+// a llama.cpp brain; Ollama and external API backends are never stopped here.
+function shouldStopOnExit(owned, backend) { return !!owned && (!backend || backend.type === "llamacpp"); }
 // Stop / Start follow the kind of brain (Day 2): llama.cpp is stopped by its port and started through the launcher with
 // the preset picked in Settings; Ollama's model is unloaded (keep_alive: 0) or loaded; LM Studio and other APIs are not
 // started or stopped by the Workshop, and the answer says so.
@@ -106,6 +118,7 @@ async function startBrain(choiceOverride) {
   const pick = (typeof choiceOverride === "string" && choiceOverride.trim()) ? choiceOverride.trim() : b.preset;
   const child = spawn(process.execPath, [launcher, pick ? `--choice=${pick}` : "--last"], { cwd: dir, stdio: "ignore", detached: process.platform !== "win32", windowsHide: true });
   child.unref();
+  brainOwned = true; // any llama.cpp server we spawn here is owned by this Lead process and stopped on exit
   return { started: true, pid: child.pid };
 }
 
@@ -120,7 +133,7 @@ function readBody(req, limit = 1048576) {
     req.on("error", reject);
   });
 }
-// fonts: installed ones are used first; Google Fonts files dropped into D:\Demo\Workshop\fonts\ (names as they
+// fonts: installed ones are used first; Google Fonts files dropped into <app>\fonts\ (names as they
 // come in the download) are served from here, so the page never reaches out to the internet
 const FONT_FILES = [["Instrument Serif", "normal", "400", "InstrumentSerif-Regular.ttf"], ["Instrument Serif", "italic", "400", "InstrumentSerif-Italic.ttf"],
   ["Geist", "normal", "100 900", "Geist-VariableFont_wght.ttf"], ["Geist Mono", "normal", "100 900", "GeistMono-VariableFont_wght.ttf"]];
@@ -131,11 +144,11 @@ function fontFaces() {
     return `@font-face{font-family:"${fam}";font-style:${style};font-weight:${weight};src:${local}${url}}`;
   }).join("\n");
 }
-// The page's own pictures (D:\Demo\Workshop\assets\): one read-only door. Only a plain file name ending in .png, .webp,
+// The page's own pictures (<app>\assets\): one read-only door. Only a plain file name ending in .png, .webp,
 // .jpg or .jpeg gets through: no folders, no "..", no slashes, nothing that is not a regular file. The name is checked
 // before the disk is touched. (dir and join are swapped for a throwaway folder by the self-test.)
 const ASSET_TYPES = { ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg" };
-function assetFor(pathname, dir = path.join(APP_DIR, "assets"), join = path.join) {     // the app's own folder (on the Demo: D:\Demo\Workshop)
+function assetFor(pathname, dir = path.join(APP_DIR, "assets"), join = path.join) {     // the app's own folder
   let name;
   try { name = decodeURIComponent(String(pathname).slice("/assets/".length)); } catch { return null; }
   if (!/^[A-Za-z0-9][\w.-]{0,80}\.(?:png|webp|jpe?g)$/i.test(name) || name.includes("..")) return null;
@@ -168,7 +181,7 @@ function startServer() {
         // a skin pack that is gone or fails its checks gives skin "" (the built-in look), never an error
         { const c = live(), sk = pageSkin(c.skin); return res.end(renderPage({ token: TOKEN, fonts: fontFaces(), workspaceName: c.workspaceName, appName: c.appName, theme: c.theme, palette: c.customPalette, i18n: pageI18n(), skin: sk.skin, skinCss: sk.skinCss, visualDiffs: c.visualDiffs })); }
       }
-      if (req.method === "GET" && u.pathname.startsWith("/fonts/")) {          // optional local fonts (D:\Demo\Workshop\fonts\)
+      if (req.method === "GET" && u.pathname.startsWith("/fonts/")) {          // optional local fonts (<app>\fonts\)
         let name;
         try { name = decodeURIComponent(u.pathname.slice(7)); } catch { res.writeHead(400); return res.end("Bad request"); }
         const f = path.join(APP_DIR, "fonts", name);
@@ -177,7 +190,7 @@ function startServer() {
         res.writeHead(200, { "Content-Type": type, "Cache-Control": "max-age=86400" });
         return res.end(readFileSync(f));
       }
-      if (req.method === "GET" && u.pathname.startsWith("/assets/")) {         // the page's pictures (D:\Demo\Workshop\assets\), read-only
+      if (req.method === "GET" && u.pathname.startsWith("/assets/")) {         // the page's pictures (<app>\assets\), read-only
         const a = assetFor(u.pathname);
         if (!a) { res.writeHead(404); return res.end(); }
         res.writeHead(200, { "Content-Type": a.type, "Cache-Control": "max-age=3600", "X-Content-Type-Options": "nosniff" });
@@ -398,14 +411,16 @@ function startServer() {
     try { keeper?.stop(); } catch {}
     try { active?.ac.abort(); } catch {}
     try { LIB?.stopLibrarian(); } catch {}
-    if (BRAIN_OWNED) { const p = stopPortSync(BRAIN_PORT); console.log(p.length ? `Workshop brain stopped (PID ${p.join(", ")}). VRAM is free.` : "The Workshop brain was not running."); }
+    if (brainOwned) { const p = stopPortSync(ownedBrainPort()); console.log(p.length ? `Workshop brain stopped (PID ${p.join(", ")}). VRAM is free.` : "The Workshop brain was not running."); }
     try { server.close(); } catch {}
     setTimeout(() => process.exit(0), 300);
   };
   for (const sig of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"]) { try { process.on(sig, () => shutdown(sig === "SIGHUP" ? "window closed" : sig)); } catch {} }
+  // Synchronous last-resort: even an abrupt Windows console exit (no signal delivered) still stops the owned port by PID.
+  process.on("exit", () => { if (!shuttingDown && brainOwned) { shuttingDown = true; stopPortSync(ownedBrainPort()); } });
   if (BRAIN_OWNED && process.stdin.isTTY) {
     try { process.stdin.setRawMode(true); process.stdin.resume(); process.stdin.on("data", () => shutdown("key pressed")); } catch {}
   }
 }
 
-export { SMI_FIELDS, assetFor, fontFaces, listenersOn, smiRows, startServer };
+export { SMI_FIELDS, assetFor, fontFaces, listenersOn, ownedBrainPort, shouldStopOnExit, smiRows, startServer };

@@ -69,10 +69,10 @@ async function qwen4CatalogTests(check) {
   // ---- 3. presetFor and the page's wizArgs ----
   const mcTwo = machine({ gpus: [card(24), card(24, 1)], ramGB: 128 }), mine = ["-np", "4", "--jinja", "--batch-size", "512", "-ot", "exps=CPU", "-ot", "per_layer_token_embd=CPU", "--mlock"];
   const fresh = presetFor(q6, mcTwo), kept = presetFor(q6, mcTwo, { extraArgs: mine }), small = presetFor(iq, machine({ gpus: [card(24)], ramGB: 64 }));
-  check("presetFor: the tuned arguments, q8_0 KV, Qwen4's samplers, thinking on, 64k; no Demo or drive path anywhere",
+  check("presetFor: the tuned arguments, q8_0 KV, Qwen4's samplers, thinking on, 64k; no House or drive path anywhere",
     JSON.stringify(fresh.extraArgs) === JSON.stringify(ARGS("8192", "1024")) && JSON.stringify(small.extraArgs) === JSON.stringify(ARGS("2048", "2048")) && fresh.kvQuant === "q8_0" && small.kvQuant === "q8_0"
     && JSON.stringify(fresh.sampling) === JSON.stringify(SAMPLING.qwen4) && fresh.enableThinking === null && fresh.ctx === 65536 && fresh.tensorSplit === "24,24" && small.gpus === "0"
-    && !/[A-Za-z]:\\|Demo/i.test(JSON.stringify([fresh, small])), JSON.stringify(fresh));
+    && !/[A-Za-z]:\\|House/i.test(JSON.stringify([fresh, small])), JSON.stringify(fresh));
   check("presetFor: a preset's own flags are kept after the tuning (--jinja, another -ot, --mlock); one the tuning sets (-np, --batch-size = -b) and the same -ot again are dropped",
     JSON.stringify(kept.extraArgs) === JSON.stringify([...ARGS("8192", "1024"), "--jinja", "-ot", "exps=CPU", "--mlock"]) && JSON.stringify(mergeArgs([], ["7", "--x"])) === '["7","--x"]', JSON.stringify(kept.extraArgs));
   const q35 = presetFor(byId("qwen3.5-4b"), machine({ gpus: [card(24)], ramGB: 64 })), q35s = q35.sampling, Q3 = '{"temp":0.7,"top_p":0.8,"top_k":20,"min_p":0}';
@@ -87,7 +87,7 @@ async function qwen4CatalogTests(check) {
   check("page: Finish in the wizard merges extra arguments with wizArgs(), which gives exactly what mergeArgs() gives in workshop_catalog.mjs (5 cases)",
     !!wizArgs && cases.every(([b, u]) => JSON.stringify(wizArgs(b, u)) === JSON.stringify(mergeArgs(b, u))) && /extraArgs: wizArgs\(rec\.extraArgs, p\.extraArgs\) \}\);/.test(SCRIPT_WIZARD), pageJs.slice(0, 120));
   const srcs = ["workshop_catalog.mjs", "workshop_wizard_api.mjs"].map((f) => readFileSync(path.join(HERE, f), "utf8")).join("\n");
-  check("qwen4: workshop_catalog.mjs and workshop_wizard_api.mjs hold no Demo or B:\\ drive path", !/[A-Za-z]:\\+Demo|B:\\+/i.test(srcs), (srcs.match(/[A-Za-z]:\\+Demo|B:\\+/i) || [""])[0]);
+  check("qwen4: workshop_catalog.mjs and workshop_wizard_api.mjs hold no House or B:\\ drive path", !/[A-Za-z]:\\+House|B:\\+/i.test(srcs), (srcs.match(/[A-Za-z]:\\+House|B:\\+/i) || [""])[0]);
 
   // ---- 4. split downloads: the plan and the route ----
   const tmp = mkdtempSync(path.join(os.tmpdir(), "wl-qwen4-"));
@@ -144,6 +144,68 @@ async function qwen4CatalogTests(check) {
     check("split download: a shard already there at another size is never overwritten (the download stops and says so)",
       v4.state === "error" && /another size/.test(v4.error) && readFileSync(f(d3, 2), "utf8") === "wrong size", JSON.stringify(v4));
     srv.closeAllConnections?.(); srv.close();
+
+    // ---- 6. parallel Range downloads (workshop_wizard_dl.mjs): mocks with/without Accept-Ranges, retry and cancel ----
+    const RDATA = Buffer.from(Array.from({ length: 2048 }, (_, i) => (i * 7 + 3) & 255));
+    const pent = { id: "fakerange", label: "Fake range", hf: { file: "Fake-Range.gguf", url: "https://fake.test/Fake-Range.gguf", bytes: 0 } };
+    const hdrs = (o) => ({ get: (k) => o[String(k).toLowerCase()] ?? null });
+    const bodyOf = (buf, sig) => ({
+      getReader: () => { let sent = false; return { read: async () => { if (sig) for (let i = 0; i < 80 && !sig.aborted; i++) await new Promise((r) => setTimeout(r, 25)); if (sig?.aborted) throw sig.reason || new Error("aborted"); if (sent) return { done: true, value: undefined }; sent = true; return { done: false, value: buf }; }, cancel: async () => {} }; },
+      cancel: async () => {},
+    });
+    const head = (extra = {}) => ({ status: 200, ok: true, headers: hdrs({ "content-length": String(RDATA.length), "x-linked-etag": `"${sha(RDATA)}"`, "x-linked-size": String(RDATA.length), ...extra }), body: bodyOf(RDATA) });
+    const slice = (range) => { const [, s, e] = range.match(/bytes=(\d+)-(\d+)/); const buf = RDATA.subarray(Number(s), Number(e) + 1); return { status: 206, ok: true, headers: hdrs({ "content-length": String(buf.length) }), body: bodyOf(buf) }; };
+    // 6a. parallel: Accept-Ranges: bytes, 4 threads, 256-byte chunks over 2048 bytes
+    let rangeCount = 0, inflight = 0, maxInflight = 0;
+    const parMock = async (href, opts = {}) => {
+      const range = opts.headers?.Range || "";
+      if (!range) return head({ "accept-ranges": "bytes" });
+      rangeCount++; inflight++; maxInflight = Math.max(maxInflight, inflight);
+      await new Promise((r) => setTimeout(r, 15)); inflight--;
+      return slice(range);
+    };
+    const pjobs = makeJobs({ fetchImpl: parMock, hostOk: (u) => u.hostname === "fake.test", threads: 4, chunkBytes: 256, minParallelBytes: 1024 });
+    const dp = mkdtempSync(path.join(tmp, "dlpar-"));
+    await pjobs.start("file", pent, dp); await until(() => pjobs.view().state !== "running"); const pv = pjobs.view();
+    check("parallel Range download: 8 Range chunks over 4 threads (several in flight at once), file assembled byte-exact, sha256 verified, .part renamed away",
+      pv.state === "done" && pv.verified === true && pv.bytes === 2048 && rangeCount === 8 && maxInflight >= 2
+      && readFileSync(path.join(dp, "Fake-Range.gguf")).equals(RDATA) && !existsSync(path.join(dp, "Fake-Range.gguf.part")), JSON.stringify([pv, rangeCount, maxInflight]));
+    // 6b. fallback: no Accept-Ranges -> streamTo with zero Range requests
+    let plainCount = 0;
+    const plainMock = async (href, opts = {}) => { if (opts.headers?.Range) plainCount++; return head(); };
+    const fjobs = makeJobs({ fetchImpl: plainMock, hostOk: () => true, minParallelBytes: 1024 });
+    const df = mkdtempSync(path.join(tmp, "dlplain-"));
+    await fjobs.start("file", pent, df); await until(() => fjobs.view().state !== "running"); const fv = fjobs.view();
+    check("single-stream fallback: without Accept-Ranges the download runs through streamTo with zero Range requests",
+      fv.state === "done" && fv.verified === true && plainCount === 0 && readFileSync(path.join(df, "Fake-Range.gguf")).equals(RDATA), JSON.stringify([fv, plainCount]));
+    // 6c. one transient 503 on the first Range request: retried, download still completes
+    let flaked = false, flakeCount = 0;
+    const flakeMock = async (href, opts = {}) => {
+      const range = opts.headers?.Range || "";
+      if (!range) return head({ "accept-ranges": "bytes" });
+      flakeCount++;
+      if (!flaked) { flaked = true; return { status: 503, ok: false, headers: hdrs({}), body: { cancel: async () => {} } }; }
+      return slice(range);
+    };
+    const rjobs = makeJobs({ fetchImpl: flakeMock, hostOk: () => true, threads: 4, chunkBytes: 256, minParallelBytes: 1024 });
+    const dr = mkdtempSync(path.join(tmp, "dlretry-"));
+    await rjobs.start("file", pent, dr); await until(() => rjobs.view().state !== "running"); const rv = rjobs.view();
+    check("retry: a transient 503 on one Range chunk is retried and the download still completes byte-exact",
+      rv.state === "done" && rv.verified === true && flakeCount === 9 && readFileSync(path.join(dr, "Fake-Range.gguf")).equals(RDATA), JSON.stringify([rv, flakeCount]));
+    // 6d. cancel mid-download: no .part left on disk
+    const slowMock = async (href, opts = {}) => {
+      const range = opts.headers?.Range || "";
+      if (!range) return head({ "accept-ranges": "bytes" });
+      const [, s, e] = range.match(/bytes=(\d+)-(\d+)/);
+      return { status: 206, ok: true, headers: hdrs({}), body: bodyOf(RDATA.subarray(Number(s), Number(e) + 1), opts.signal) };
+    };
+    const cjobs = makeJobs({ fetchImpl: slowMock, hostOk: () => true, threads: 2, chunkBytes: 256, minParallelBytes: 1024 });
+    const dcan = mkdtempSync(path.join(tmp, "dlcancel-"));
+    const p = cjobs.start("file", pent, dcan); await new Promise((r) => setTimeout(r, 80)); cjobs.cancel();
+    await p;
+    await until(() => cjobs.view().state !== "running"); const cv = cjobs.view();
+    check("cancel cleanup: cancelling a parallel download leaves no .part file behind (state cancelled)",
+      cv.state === "cancelled" && !existsSync(path.join(dcan, "Fake-Range.gguf")) && !existsSync(path.join(dcan, "Fake-Range.gguf.part")), JSON.stringify(cv));
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 }
 

@@ -165,7 +165,7 @@ const PAGE_DIALOGS = String.raw`<div class="lib setwin" id="settings" role="dial
       </section>
       <section class="pane" id="w3" hidden>
         <h3 class="wtitle" id="wModelHead" data-i18n="wiz.modelHead">Choose your AI model</h3>
-        <p class="fnote wsub" data-i18n="wiz.modelSub">A model is the AI brain that reads your code and writes changes. Larger models are sharper but need more memory — the list below shows what fits on your PC.</p>
+        <p class="fnote wsub" data-i18n="wiz.modelSub">A model is the AI that reads your code and writes changes. Larger models are sharper but need more memory — the list below shows what fits on your PC.</p>
         <div id="wLlama">
           <div class="frow"><label for="wDest" data-i18n="wiz.dest">Model download folder</label><input id="wDest" spellcheck="false" placeholder="C:\Models"><button type="button" class="sbtn browse" id="wDestB" data-browse="folder" data-for="wDest" data-i18n="wiz.browse" hidden>Browse…</button><span class="fnote" data-i18n="wiz.destNote">Where downloaded AI model files (.gguf) are saved. Choose an SSD if you have one — models load much faster than from a hard drive.</span></div>
           <div class="frow" id="wHaveRow"><span class="flabel" data-i18n="wiz.have">Already have a model on this PC?</span><button type="button" class="sbtn browse" id="wGgufB" data-browse="gguf" data-for="wGguf" data-i18n="wiz.browseGguf" hidden>Browse for a .gguf model…</button><span class="picked" id="wPicked" role="status"></span></div>

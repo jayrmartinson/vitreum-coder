@@ -47,8 +47,8 @@ async function wizardTests(check) {
   check("Day 3A: the palette ('Change the look') button and its menu are gone; the look is picked in Settings", !/id="themeBtn"|id="themePop"|class="themepop"/.test(PAGE) && !("theme.switch" in en) && /id="sThemes"/.test(PAGE), "still there");
   check("Day 3A/3B: one gear button (Day 3B: above the thread-list button, with the SANDBOX tape under the title)", (PAGE.match(/class="iconbtn"/g) || []).length === 2
     && /<span class="lstack"><button id="setBtn"[^\n]*\n\s*<button id="sideBtn"/.test(markup) && /<span class="tblock"><span class="brand"[^\n]*\n\s*<span id="sbBadge"/.test(markup), "the header is not as asked");
-  check("Day 3A: the Stop brain switch says it takes two clicks (idle: 'Stop brain click twice' since Pass 3D; armed: 'CLICK AGAIN TO CUT' / 'Click again to cut')",
-    en["brain.stop"] === "Stop brain click twice" && en["brain.armed"] === "CLICK AGAIN TO CUT" && en["brain.armedPlain"] === "Click again to cut" && /id="brkText">Stop brain click twice</.test(markup)
+  check("Day 3A: the Stop model switch says it takes two clicks (idle: 'Stop model click twice' since Pass 3D; armed: 'CLICK AGAIN TO CUT' / 'Click again to cut')",
+    en["brain.stop"] === "Stop model click twice" && en["brain.armed"] === "CLICK AGAIN TO CUT" && en["brain.armedPlain"] === "Click again to cut" && /id="brkText">Stop model click twice</.test(markup)
     && /t\("brain\.stop"\)/.test(scripts) && /t\("brain\.armed"\)/.test(scripts), JSON.stringify([en["brain.stop"], en["brain.armed"]]));
   check("Day 3A → Pass 5A: the card wheel no longer stands on the top plank (no plank height on it; it stands in the bench's corner now)", !/\.rolo\{[^}]*bottom:[\d.]+%/.test(CSS_SHELF) && /\.rolo\{[^}]*bottom:18px/.test(CSS_SHELF), "still on the plank");
 

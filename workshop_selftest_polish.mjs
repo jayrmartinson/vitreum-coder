@@ -148,7 +148,7 @@ async function polishTests(check) {
   const en = JSON.parse(readFileSync(path.join(HERE, "locales", "en.json"), "utf8")), bv = plate.filter((r) => r.sel === ":where([data-theme=lab]) .breaker .bv").map((r) => r.body).join(";");
   check("Stop tape: in the Lab at most the knife switch's width, right-aligned under it and wrapped onto two short lines (never out over the bulb)",
     /max-width:var\(--kw\)/.test(bv) && /right:0/.test(bv) && /white-space:normal/.test(bv) && /text-wrap:balance/.test(bv) && /min-width:0/.test(bv)
-    && en["brain.stop"] === "Stop brain click twice" && en["brain.armed"] === "CLICK AGAIN TO CUT" && /id="brkText">Stop brain click twice</.test(PAGE), bv);
+    && en["brain.stop"] === "Stop model click twice" && en["brain.armed"] === "CLICK AGAIN TO CUT" && /id="brkText">Stop model click twice</.test(PAGE), bv);
   // Pass 5A (Nov 21, 2026): the card wheel left the top plank for the bench's lower-right corner (workshop_selftest_pass5a.mjs)
   check("card wheel: off the top plank since Pass 5A; the shelf picture still lets clicks through, and the wheel's picture is never clipped",
     !/bottom:[\d.]+%/.test(shelf.filter((r) => r.sel === ".rolo").map((r) => r.body).join()) && !/clip-path/.test(shelf.filter((r) => r.sel === ".roloimg").map((r) => r.body).join()) && /pointer-events:none/.test(shelf.find((r) => r.sel === ".shback,.shlegs").body), "");
