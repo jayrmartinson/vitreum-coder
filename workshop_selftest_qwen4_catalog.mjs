@@ -17,7 +17,7 @@ import { SCRIPT_WIZARD } from "./workshop_page_script_wizard.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/";
-const ARGS = (b, ub) => ["-np", "1", "--load-mode", "mmap", "--lazy-mode", "on", "-ot", "per_layer_token_embd=CPU", "--spec-type", "draft-mtp", "--spec-draft-n-max", "2", "--top-k", "20", "--min-p", "0.0", "--presence-penalty", "0.0", "-b", b, "-ub", ub];
+const ARGS = (b, ub) => ["-np", "1", "--load-mode", "mmap", "--lazy-mode", "on", "-ot", "per_layer_token_embd=CPU", "--spec-type", "draft-mtp", "--spec-draft-n-max", "2", "--top-k", "20", "--min-p", "0.0", "--presence-penalty", "0.0", "-b", b, "-ub", ub, "--reasoning-budget", "4096"];
 const card = (gb, idx = 0) => ({ idx, totalMB: gb * 1024, freeMB: gb * 1024 * 0.9 });
 const fakeReq = (method, body = "") => Object.assign(Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []), { method, headers: {} });
 async function call(method, p, body, jobs) { let out = null; await wizardRoute(fakeReq(method, body), new URL("http://127.0.0.1" + p), (status, o) => { out = { status, body: o }; }, async () => [], jobs); return out; }

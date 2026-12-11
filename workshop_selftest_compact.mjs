@@ -91,7 +91,7 @@ async function compactTests(check) {
   const user = { role: "user", content: "# Task from Riley\nlook", user: true };
   const msgs = [{ role: "system", content: "S" }, user, { role: "assistant", content: "", tool_calls: [0, 1, 2, 3].map((i) => mkCall(`c${i}`, "read_file", { path: `Program/f${i}.mjs` })) },
     ...[0, 1, 2, 3].map((i) => ({ role: "tool", tool_call_id: `c${i}`, tool: "read_file", args: { path: `Program/f${i}.mjs` }, content: fileOut(`Program/f${i}.mjs`, 1, 3000) }))];
-  const nctx = { compact: true, notes, userMsg: user, seen: new Set(), toolChars: 0 }, plainCtx = { ...nctx, compact: false };
+  const nctx = { compact: true, notes, userMsg: user, seen: new Set(), toolChars: 0 }, plainCtx = { ...nctx, notes: null };
   const withN = estimatePrompt(nctx, assemble(msgs, nctx)), without = estimatePrompt(plainCtx, assemble(msgs, plainCtx));
   pruneBatch(msgs, nctx, 0, true);
   const after = assemble(msgs, nctx);

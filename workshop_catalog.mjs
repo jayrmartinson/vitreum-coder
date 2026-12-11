@@ -84,11 +84,11 @@ const MODELS = Object.freeze([
   { id: "qwen4-35b-a3b-iq4xs", tier: "big", rank: 5.5, label: "Qwen4 35B-A3B · IQ4_XS", cpuOk: false,
     noteKey: "cat.n.qwen4_35b_iq4xs", hf: HF_SPLIT("unsloth/Qwen4-35B-A3B-GGUF", "UD-IQ4_XS", "Qwen4-35B-A3B-UD-IQ4_XS", [20516282464, 11520258240]),
     gpuGB: 20.51, cpuGB: 11.52, ollama: "qwen4:35b-a3b", lmstudio: "qwen/qwen4-35b-a3b", kvMB: 24, maxCtx: 262144, thinking: null, family: "qwen4", kvQuant: "q8_0",
-    extraArgs: ["-np", "1", "--load-mode", "mmap", "--lazy-mode", "on", "-ot", "per_layer_token_embd=CPU", "--spec-type", "draft-mtp", "--spec-draft-n-max", "2", "--top-k", "20", "--min-p", "0.0", "--presence-penalty", "0.0", "-b", "2048", "-ub", "2048"] },
+    extraArgs: ["-np", "1", "--load-mode", "mmap", "--lazy-mode", "on", "-ot", "per_layer_token_embd=CPU", "--spec-type", "draft-mtp", "--spec-draft-n-max", "2", "--top-k", "20", "--min-p", "0.0", "--presence-penalty", "0.0", "-b", "2048", "-ub", "2048", "--reasoning-budget", "4096"] },
   { id: "qwen4-35b-a3b-q6k", tier: "multi", rank: 7.5, label: "Qwen4 35B-A3B · Q6_K_XL", cpuOk: false,
     noteKey: "cat.n.qwen4_35b_q6k", hf: HF_SPLIT("unsloth/Qwen4-35B-A3B-GGUF", "UD-Q6_K_XL", "Qwen4-35B-A3B-UD-Q6_K_XL", [30450999392, 21760487616]),
     gpuGB: 30.44, cpuGB: 21.76, ollama: "qwen4:35b-a3b", lmstudio: "qwen/qwen4-35b-a3b", kvMB: 24, maxCtx: 262144, thinking: null, family: "qwen4", kvQuant: "q8_0",
-    extraArgs: ["-np", "1", "--load-mode", "mmap", "--lazy-mode", "on", "-ot", "per_layer_token_embd=CPU", "--spec-type", "draft-mtp", "--spec-draft-n-max", "2", "--top-k", "20", "--min-p", "0.0", "--presence-penalty", "0.0", "-b", "8192", "-ub", "1024"] },
+    extraArgs: ["-np", "1", "--load-mode", "mmap", "--lazy-mode", "on", "-ot", "per_layer_token_embd=CPU", "--spec-type", "draft-mtp", "--spec-draft-n-max", "2", "--top-k", "20", "--min-p", "0.0", "--presence-penalty", "0.0", "-b", "8192", "-ub", "1024", "--reasoning-budget", "4096"] },
 ].map((m) => Object.freeze({ ...m, hf: Object.freeze(m.hf) })));
 
 // the samplers each family's makers suggest for coding (non-thinking use)

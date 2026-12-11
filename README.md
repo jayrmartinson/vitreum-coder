@@ -36,11 +36,11 @@ A local AI coding workshop for your own PC — zero npm dependencies, no cloud a
 
 ## Quick start (Windows 10 / 11)
 **No Node.js or developer tools required:**
-1. Go to the **[Vitreum Download Page](https://jayrmartinson.github.io/vitreum-coder/)** and click **Download Vitreum for Windows** (or grab `Vitreum-Setup-1.1.0.exe` directly from [Releases](https://github.com/jayrmartinson/vitreum-coder/releases/latest)).
+1. Go to the **[Vitreum Download Page](https://jayrmartinson.github.io/vitreum-coder/)** and click **Download Vitreum for Windows** (or grab `Vitreum-Setup-1.2.0.exe` directly from [Releases](https://github.com/jayrmartinson/vitreum-coder/releases/latest)).
 2. Run the installer — it puts a **Vitreum** icon on your Desktop and launches automatically. *(If Windows SmartScreen pops up for the unsigned indie installer, click **More info → Run anyway**.)*
 3. Follow the **Setup Wizard** to pick a backend and model, then click **Finish**.
 
-*(Prefer not to use an installer? Download `Vitreum-v1.1.0-win-x64.zip` from [Releases](https://github.com/jayrmartinson/vitreum-coder/releases/latest), extract it anywhere, and double-click `Start Vitreum.bat`.)*
+*(Prefer not to use an installer? Download `Vitreum-v1.2.0-win-x64.zip` from [Releases](https://github.com/jayrmartinson/vitreum-coder/releases/latest), extract it anywhere, and double-click `Start Vitreum.bat`.)*
 
 **Running from source (`git clone`):** Double-click **`Start Vitreum.bat`** — if Node.js 22+ is not installed on your PC, it automatically downloads the official portable Node.js LTS runtime into `bin\node\` (SHA-256 verified against `nodejs.org`) without changing your system PATH. From a terminal with Node.js 22+, you can also run `npm start` or `npm test` (1158 checks).
 

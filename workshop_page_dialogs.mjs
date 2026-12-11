@@ -33,6 +33,7 @@ const PAGE_DIALOGS = String.raw`<div class="lib setwin" id="settings" role="dial
           </div>
           <button type="button" class="sbtn primary" id="sOptimize" data-i18n="opt.btn">Start optimization thread</button>
         </div>
+        <div id="sOptHistory" class="s-note" style="margin-top:8px"></div>
         <h3 data-i18n="set.harnessHead">Coding harness</h3>
         <div class="frow"><label for="sHarness" data-i18n="set.harness">Coding harness</label><select id="sHarness"><option value="builtin" data-i18n="hn.builtin">Vitreum Built-In</option><option value="opencode" data-i18n="hn.opencode">OpenCode</option><option value="pi" data-i18n="hn.pi">Pi</option><option value="codex" data-i18n="hn.codex">Codex CLI</option></select></div>
         <p class="fnote warnnote" id="sHarnessNote" hidden></p>

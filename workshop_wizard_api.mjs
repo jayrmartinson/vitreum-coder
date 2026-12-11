@@ -224,7 +224,7 @@ function findLlamaServer(given, { root = live().root, app = path.join(live().roo
   }
   const j = isWin ? W.join : path.join;
   // the wizard's own install first (<app>\bin\llama-cpp\, where installEngine unpacks; Pass 4B: this was <app>\llama-cpp),
-  // also when the release keeps it one folder down; then the setting, the House's Program\ folder and the older spots
+  // also when the release keeps it one folder down; then the setting, the Demo's Program\ folder and the older spots
   const own = j(app, "bin", "llama-cpp");
   const spots = [j(own, exe), exists(own) ? nested(own, 2) : "", configured, j(root, "Program", "llama-cpp", exe), j(app, "llama-cpp", exe), j(root, "llama-cpp", exe)];
   if (isWin && env.LOCALAPPDATA) spots.push(W.join(env.LOCALAPPDATA, "Microsoft", "WinGet", "Links", exe));   // winget install llama.cpp

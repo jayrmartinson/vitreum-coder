@@ -20,6 +20,22 @@ async function postJson(p, body) {
 }
 async function loadSettings() { SET = await (await api("/api/config")).json(); return SET; }
 async function loadHardware() { try { HW = await (await api("/api/hardware")).json(); } catch (e) { HW = { gpus: [], nvidia: false, cpu: {}, ram: {} }; } return HW; }
+async function loadBenchLedger() {
+  const el = $("sOptHistory"); if (!el) return;
+  try {
+    const j = await (await api("/api/bench-ledger")).json();
+    const rows = (j && Array.isArray(j.entries) ? j.entries : []).slice(0, 5);
+    if (!rows.length) { el.textContent = t("opt.histNone"); return; }
+    el.innerHTML = "<b>" + esc(t("opt.histTitle", { n: rows.length })) + "</b><br>" + rows.map(function (e) {
+      let when = String(e.timestamp || "");
+      try { if (e.timestamp) when = new Date(e.timestamp).toLocaleString(); } catch {}
+      const pp = (e.pp != null ? e.pp : e.benchPp), tg = (e.tg != null ? e.tg : e.benchTg);
+      const vram = (e.vramUsedMiB != null) ? " · " + esc(Math.round(e.vramUsedMiB) + " MiB VRAM") : "";
+      const spill = e.spillWarning ? " · <b>" + esc(t("opt.histSpill")) + "</b>" : "";
+      return esc(when + " · " + (e.preset || "?") + " · " + (e.flags || "") + " · " + (pp != null ? pp + " pp" : "?") + " / " + (tg != null ? tg + " tg" : "?") + " tok/s") + vram + spill;
+    }).join("<br>");
+  } catch { el.textContent = ""; }
+}
 function msg(id, text, kind) { const el = $(id); el.textContent = text || ""; el.className = kind || ""; }
 // ---- the five looks (Pass 5A: "custom", the user's own six colours; its builder is workshop_page_script_palette.mjs) ----
 const LOOKS = ["lab", "clean-dark", "clean-light", "terminal", "custom"];
@@ -207,7 +223,7 @@ function genCollect() {
 async function openSettings(tab) {
   try { await loadSettings(); } catch (e) { state(e.message); return; }
   setDraft = clone(SET.config); setOpen = true;
-  fillGeneral(); advRender(); harnessFill(); setTab(tab || "gen");
+  fillGeneral(); advRender(); harnessFill(); setTab(tab || "gen"); loadBenchLedger();
   $("settings").hidden = false; $("sWs").focus();
 }
 function closeSettings(revert) {
@@ -306,6 +322,7 @@ $("sOptimize").onclick = async () => {
   if (!didRestart && restartErr) msg("sMsg", t("opt.restartFailed", { key: presetKey || "default", err: restartErr }), "err");
   btn.disabled = false;
   poll();
+  loadBenchLedger();
   const langNames = { de: "German", en: "English", es: "Spanish", fr: "French", it: "Italian", ja: "Japanese", ko: "Korean", nl: "Dutch", "pt-BR": "Brazilian Portuguese", ru: "Russian", tl: "Tagalog", "zh-CN": "Simplified Chinese", "zh-HK": "Traditional Chinese (Hong Kong)" };
   const uiLang = (I18N && I18N.lang) ? String(I18N.lang) : "en";
   const langNote = uiLang !== "en" ? ("Write your entire Lead Report in " + (langNames[uiLang] || uiLang) + " (" + uiLang + ").\n\n") : "";

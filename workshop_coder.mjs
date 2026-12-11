@@ -13,33 +13,69 @@ async function brainInfo() { return brainInfoFor(live().backend, W); }
 
 // splits a stream into what is shown and what is thinking (<think>…</think>), even when a tag arrives in pieces
 function stripUnquotedEndThink(text) {
+  // mask fenced blocks, backtick spans, quoted strings and regex literals that mention the closing tag,
+  // then cut after the last closing tag that is not an inline mid-sentence prose mention. A match is left
+  // alone only when prose with no unmasked opening tag before it precedes it on the same line, and prose
+  // follows it on the same line; anything else (start of text, line boundary, no trailing prose) is cut.
   const saved = [];
-  let masked = String(text || "").replace(/```[\s\S]*?```|`[^`\r\n]*<\/think>[^`\r\n]*`/gi, (m) => {
-    const id = saved.push(m) - 1;
-    return "\u0000CODE_" + id + "\u0000";
-  });
-  if (/<\/think>/i.test(masked)) masked = masked.split(/<\/think>/i).pop();
+  const holder = (m) => "\u0000CODE_" + (saved.push(m) - 1) + "\u0000";
+  const maskMention = (m) => (m.startsWith("```") || /<\\?\/think>/i.test(m) ? holder(m) : m);
+  let masked = String(text || "").replace(
+    /```[\s\S]*?```|``[^`\r\n]*``|`[^`\r\n]*`|"[^"\r\n]*<\\?\/think>[^"\r\n]*"|'[^'\r\n]*<\\?\/think>[^'\r\n]*'|\/(?:\\.|[^\s\r\n])*<\\?\/think>(?:\\.|[^\s\r\n])*\/[a-z]*/gi,
+    maskMention);
+  const openTag = "<" + "think>";
+  const re = /<\/think>/gi;
+  let m, last = -1;
+  while ((m = re.exec(masked))) {
+    const before = masked.slice(0, m.index), after = masked.slice(m.index + m[0].length);
+    const pre = before.slice(before.lastIndexOf("\n") + 1).replace(/\r$/, "");
+    const nl = after.indexOf("\n");
+    const post = (nl < 0 ? after : after.slice(0, nl)).replace(/^\r+/, "");
+    const inline = /\S[ \t]+$/.test(pre) && /^[ \t]+\S/.test(post) && !before.toLowerCase().includes(openTag);
+    if (!inline) last = m.index + m[0].length;
+  }
+  if (last >= 0) masked = masked.slice(last);
   return masked.replace(/\u0000CODE_(\d+)\u0000/g, (_, i) => saved[Number(i)] ?? "");
 }
 
 function thinkSplitter(onText, onThink) {
-  let inThink = false, pend = "", lastChar = "";
+  // tracks fenced blocks and inline backtick spans, so a tag inside code is shown as normal text
+  let inThink = false, inFence = false, inSpan = false, pend = "";
   const partial = (s, tag) => { for (let k = Math.min(tag.length - 1, s.length); k > 0; k--) if (tag.startsWith(s.slice(-k))) return k; return 0; };
-  const send = (chunk, isThink) => { if (!chunk) return; lastChar = chunk[chunk.length - 1]; (isThink ? onThink : onText)(chunk); };
+  const send = (chunk, isThink) => { if (!chunk) return; (isThink ? onThink : onText)(chunk); };
   return {
     feed(s) {
       pend += s;
       for (;;) {
         const tag = inThink ? "</think>" : "<think>", i = pend.indexOf(tag);
-        if (i < 0) { const keep = partial(pend, tag), out = pend.slice(0, pend.length - keep); send(out, inThink); pend = pend.slice(pend.length - keep); return; }
-        const before = i > 0 ? pend[i - 1] : lastChar;
-        if (before === "`") {
-          send(pend.slice(0, i + tag.length), inThink);
-          pend = pend.slice(i + tag.length);
-          continue;
+        let j = -1, kind = "";
+        if (inFence) {
+          const f = pend.indexOf("```");
+          if (f >= 0) { j = f; kind = "fence"; }
+        } else {
+          const cands = [];
+          if (!inSpan) {
+            const f = pend.indexOf("```");
+            if (f >= 0) cands.push([f, "fence"]);
+            if (i >= 0) cands.push([i, "tag"]);
+          }
+          const bt = pend.indexOf("`");
+          if (bt >= 0) cands.push([bt, "backtick"]);
+          if (cands.length) { cands.sort((a, b) => a[0] - b[0]); j = cands[0][0]; kind = cands[0][1]; }
         }
-        if (i) send(pend.slice(0, i), inThink);
-        pend = pend.slice(i + tag.length); inThink = !inThink;
+        if (j < 0) {
+          let keep = 0;
+          if (inFence) keep = partial(pend, "```");
+          else { keep = partial(pend, "`"); if (!inSpan) keep = Math.max(keep, partial(pend, tag), partial(pend, "```")); }
+          send(pend.slice(0, pend.length - keep), inThink);
+          pend = pend.slice(pend.length - keep);
+          return;
+        }
+        const mode = inThink;
+        if (j) send(pend.slice(0, j), mode);
+        if (kind === "tag") { pend = pend.slice(j + tag.length); inThink = !inThink; }
+        else if (kind === "fence") { send(pend.slice(j, j + 3), inThink); pend = pend.slice(j + 3); inFence = !inFence; }
+        else { send(pend.slice(j, j + 1), inThink); pend = pend.slice(j + 1); inSpan = !inSpan; }
       }
     },
     end() { if (pend) send(pend, inThink); pend = ""; },
@@ -119,7 +155,7 @@ async function chat(messages, tools, ctx, opts = {}) {
         const ch = j.choices?.[0]; if (!ch) continue;
         if (ch.finish_reason) finish = ch.finish_reason;
         const d = ch.delta || {};
-        if (typeof d.reasoning_content === "string" && d.reasoning_content) { sawReasoningField = true; emitThink(d.reasoning_content); }
+        if (typeof d.reasoning_content === "string") { sawReasoningField = true; if (d.reasoning_content) emitThink(d.reasoning_content); }
         if (typeof d.content === "string" && d.content) { if (sawReasoningField) emitText(d.content); else sp.feed(d.content); }
         for (const tc of d.tool_calls || []) {
           const i = tc.index ?? calls.length;
@@ -133,7 +169,7 @@ async function chat(messages, tools, ctx, opts = {}) {
   } else {
     const j = await res.json(), msg = j.choices?.[0]?.message || {};
     finish = j.choices?.[0]?.finish_reason; usage = j.usage || null; timings = j.timings || null;
-    if (msg.reasoning_content) { sawReasoningField = true; emitThink(msg.reasoning_content); }
+    if (typeof msg.reasoning_content === "string") { sawReasoningField = true; if (msg.reasoning_content) emitThink(msg.reasoning_content); }
     if (msg.content) { if (sawReasoningField) emitText(msg.content); else sp.feed(msg.content); }
     for (const c of msg.tool_calls || []) calls.push(c);
   }

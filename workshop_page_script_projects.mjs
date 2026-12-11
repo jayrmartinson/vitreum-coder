@@ -184,7 +184,7 @@ $("libRemProj").onclick = async () => {
   projBusy = true;
   try {
     const yes = await vConfirm({ title: t("proj.remTitle"), message: t("proj.remMsg", { name: p.name }),
-      detail: t("proj.remDetail", { root: p.root, demo: projHouseName() }),
+      detail: t("proj.remDetail", { root: p.root, house: projHouseName() }),
       confirmLabel: t("adv.remove"), danger: true });
     if (!yes || projActive !== p.id) return;
     if (running) { projNote(t("proj.busyRemove")); return; }
@@ -256,7 +256,7 @@ function projRulesNote(j) {
   const ta = $("aRules"); let n = ta.previousElementSibling;
   if (!n || !n.classList.contains("projrules")) { n = document.createElement("p"); n.className = "fnote projrules"; ta.parentNode.insertBefore(n, ta); }
   const demo = !j || !j.projectId || j.projectId === "demo";
-  n.hidden = demo; n.textContent = demo ? "" : t("proj.rulesNote", { name: j.projectName || j.projectId, demo: projHouseName() });
+  n.hidden = demo; n.textContent = demo ? "" : t("proj.rulesNote", { name: j.projectName || j.projectId, house: projHouseName() });
 }
 projLoad();`;
 

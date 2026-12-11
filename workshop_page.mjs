@@ -27,6 +27,10 @@ import { SCRIPT_MODELS } from "./workshop_page_script_models.mjs";            //
 import { CSS_MODELS } from "./workshop_page_css_models.mjs";
 import { SCRIPT_MODAL } from "./workshop_page_script_modal.mjs";              // vConfirm / vPrompt / vAlert (Dec 8, 2026)
 import { CSS_MODAL } from "./workshop_page_css_modal.mjs";
+import { CSS_PREVIEW } from "./workshop_page_css_preview.mjs";              // Collapsible Live Preview Drawer (v1.2, Dec 11, 2026)
+import { SCRIPT_PREVIEW } from "./workshop_page_script_preview.mjs";        // Collapsible Live Preview Drawer (v1.2, Dec 11, 2026)
+import { CSS_GPU_POP } from "./workshop_page_css_gpu_pop.mjs";              // GPU & VRAM Process Inspector Popover (v1.2, Dec 11, 2026)
+import { SCRIPT_GPU_POP } from "./workshop_page_script_gpu_pop.mjs";        // GPU & VRAM Process Inspector Popover (v1.2, Dec 11, 2026)
 
 // ======================================================================================================================
 // 9. THE PAGE
@@ -175,7 +179,7 @@ const PAGE_MARKUP = String.raw`</style><style id="palCss">/*__PALETTE__*/</style
 
 const PAGE_TAIL = "</script></body></html>";
 // the order matters: every style before the markup (</style> opens the markup), every script part inside the one <script>
-const PAGE = [PAGE_HEAD, CSS_PLATE, CSS_SHELF, CSS_BENCH, CSS_COMPOSER, CSS_DIALOGS, CSS_THEMES, CSS_PROJECTS, CSS_MODELS, CSS_MODAL, PAGE_MARKUP, PAGE_DIALOGS, PROJECTS_MARKUP, SCRIPT_CORE, SCRIPT_SHELF, SCRIPT_MEMORY, SCRIPT_MODAL, SCRIPT_DIFF, SCRIPT_DECK, SCRIPT_BRAIN, SCRIPT_PROJECTS, SCRIPT_PALETTE_KIT, SCRIPT_SETTINGS, SCRIPT_PALETTE, SCRIPT_ADVANCED, SCRIPT_MODELS, SCRIPT_WIZARD, SCRIPT_WIZARD_MODELS, SCRIPT_WIZARD_STEPS, SCRIPT_WIZARD_GUIDE, PAGE_TAIL].join("\n");
+const PAGE = [PAGE_HEAD, CSS_PLATE, CSS_SHELF, CSS_BENCH, CSS_COMPOSER, CSS_DIALOGS, CSS_THEMES, CSS_PROJECTS, CSS_MODELS, CSS_MODAL, CSS_PREVIEW, CSS_GPU_POP, PAGE_MARKUP, PAGE_DIALOGS, PROJECTS_MARKUP, SCRIPT_CORE, SCRIPT_SHELF, SCRIPT_MEMORY, SCRIPT_MODAL, SCRIPT_DIFF, SCRIPT_DECK, SCRIPT_BRAIN, SCRIPT_PROJECTS, SCRIPT_PALETTE_KIT, SCRIPT_SETTINGS, SCRIPT_PALETTE, SCRIPT_ADVANCED, SCRIPT_MODELS, SCRIPT_WIZARD, SCRIPT_WIZARD_MODELS, SCRIPT_WIZARD_STEPS, SCRIPT_WIZARD_GUIDE, SCRIPT_PREVIEW, SCRIPT_GPU_POP, PAGE_TAIL].join("\n");
 
 // The page as it is sent: the page token, the local fonts, the words in the settings' language (workshop_i18n.mjs, as
 // escaped JSON), then the names from the settings (HTML-escaped).

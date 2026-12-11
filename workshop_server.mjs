@@ -29,6 +29,8 @@ import { profilesForPage, swapBrainProfile } from "./workshop_brain_profiles.mjs
 import { pageSkin, skinRoute } from "./workshop_skins.mjs";
 import { activeProject } from "./workshop_projects.mjs";
 import { keeperOptsFor, projectPageVars, projectsRoute } from "./workshop_projects_api.mjs";
+import { handlePreviewApi, handlePreviewStatic } from "./workshop_preview.mjs";   // Live Preview (v1.2)
+import { tryHandleGpuProcs } from "./workshop_gpu_procs.mjs";                       // GPU Process Inspector (v1.2)
 
 let active = null, benchBusy = false, engineBusy = false, swapBusy = false;   // swapBusy: a Brain Profile swap is under way (Dec 5, 2026)
 let keeper = null;
@@ -177,7 +179,7 @@ function startServer() {
       const u = new URL(req.url, `http://127.0.0.1:${PORT}`);
       if (req.method === "GET" && (u.pathname === "/" || u.pathname === "/index.html")) {
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
-          "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
+          "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src 'self' data:; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
         // a skin pack that is gone or fails its checks gives skin "" (the built-in look), never an error
         { const c = live(), sk = pageSkin(c.skin); return res.end(renderPage({ token: TOKEN, fonts: fontFaces(), workspaceName: c.workspaceName, appName: c.appName, theme: c.theme, palette: c.customPalette, i18n: pageI18n(), skin: sk.skin, skinCss: sk.skinCss, visualDiffs: c.visualDiffs })); }
       }
@@ -197,6 +199,7 @@ function startServer() {
         return res.end(a.body);
       }
       if (skinRoute(req, res, u)) return;                                      // a skin pack's pictures (<app>\skins\<id>\), read-only, nosniff
+      if (await handlePreviewStatic(req, res, u)) return;                      // /preview/*: the active project's files, sandboxed (no token)
       if (!u.pathname.startsWith("/api/")) { res.writeHead(404); return res.end("Not found"); }
       // a browser says which page sent a request: only this page, on this port, may call the API (any other site: 403)
       const origin = req.headers.origin;
@@ -211,6 +214,11 @@ function startServer() {
           profiles: pr.profiles, activeProfile: pr.activeProfile, swapping: swapBusy });
       }
       if (req.method === "GET" && u.pathname === "/api/sessions") return json(200, listThreads());
+      if (req.method === "GET" && u.pathname === "/api/bench-ledger") {         // bench ledger history: last 10 valid rows, newest first
+        let entries = [];
+        try { entries = readFileSync(path.join(WORKSHOP, "bench_ledger.jsonl"), "utf8").split(/\r?\n/).filter((l) => l.trim()).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean).slice(-10).reverse(); } catch {}
+        return json(200, { ok: true, entries });
+      }
       if (req.method === "GET" && u.pathname === "/api/session") {
         let t; try { t = readThread(u.searchParams.get("id")); } catch (e) { return json(404, { error: e.message }); }
         const { messages, ...shown } = t;                                     // the Coder's raw conversation stays on disk
@@ -323,7 +331,7 @@ function startServer() {
             wasRunning = !!(st && Array.isArray(st.stopped) && st.stopped.length > 0);
             if (wasRunning) await sleep(2500);
           }
-          const args = preset ? [script, "--preset", preset] : [script];
+          const args = (preset ? [script, "--preset", preset] : [script]).concat(["--ledger", path.join(WORKSHOP, "bench_ledger.jsonl")]);
           const run = await new Promise((resolve) => {
             execFile(process.execPath, args, { cwd: WORKSHOP, timeout: 600000, maxBuffer: 4 * 1024 * 1024, windowsHide: true }, (err, stdout, stderr) => {
               let winner = null;
@@ -381,7 +389,10 @@ function startServer() {
         finally { finished = true; active = null; keeper?.endLiveTurn(); res.end(); }
         return;
       }
-      if (await projectsRoute(req, u, json, { busy: () => !!active || benchBusy || swapBusy || engineBusy, restartKeeper, readBody })) return;   // /api/projects…
+      const busy = () => !!active || benchBusy || swapBusy || engineBusy;
+      if (await handlePreviewApi(req, res, u)) return;                         // /api/preview/info
+      if (await tryHandleGpuProcs(req, res, u, { busy, onStopped: () => { lastStartAt = 0; keeper?.yieldNow("brain stopped"); } })) return;   // /api/gpu/procs, /api/gpu/stop-pid (one PID)
+      if (await projectsRoute(req, u, json, { busy, restartKeeper, readBody })) return;   // /api/projects…
       if (await settingsRoute(req, u, json, gpus)) return;                     // /api/config, /api/hardware, /api/backend/probe
       if (await wizardRoute(req, u, json, gpus)) return;                       // /api/wizard/... (catalog, download, pull, llama-server)
       return json(404, { error: "not found" });

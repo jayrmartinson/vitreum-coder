@@ -5,13 +5,14 @@ import { CONFIG, DEMO, OWNER, FORCE_AT, KEEP_TOOL_RESULTS, KEEP_TOOL_RESULTS_MIN
 import { FenceError, fence, rel } from "./workshop_fence.mjs";
 import { cardsIn, cut, dayOf, hms, nice, recallShelf, redact, tail } from "./workshop_helpers.mjs";
 import { BUILD_TOOLS, READ_TOOLS, readNumbered } from "./workshop_tools.mjs";
+import { SUBPASS_NAMES, SUBPASS_TOOLS, runSubpassTool } from "./workshop_subpass.mjs";
 import { runTool } from "./workshop_tools_more.mjs";
 import { finalizeTurnSnapshot } from "./workshop_snapshots.mjs";
 import { isHouse, publicTools } from "./workshop_prompt_generic.mjs";
 import { projectTools } from "./workshop_prompt_project.mjs";
 import { activeProject } from "./workshop_projects.mjs";
 import { brainInfo, chat } from "./workshop_coder.mjs";
-import { COMPACT, CompactLoopGuard, CompactNotes, SKIP_MSG, WRAP_LINE, afterTool, compactMaxRounds, compactPick, compactReadChars, compactResult, compactSystemPrompt, compactTools, guardCall, guardFinalReport, isCompactCtx } from "./workshop_compact.mjs";
+import { COMPACT, CompactLoopGuard, CompactNotes, SKIP_MSG, WRAP_LINE, afterTool, compactMaxRounds, compactPick, compactReadChars, compactResult, compactSystemPrompt, compactTools, guardCall, guardFinalReport, guardRead, isCompactCtx, trackReadOrEdit } from "./workshop_compact.mjs";
 import { BLOCK_STREAK, RECALL_MARK, REPEAT_MSG, TRACKED, WITHDRAW_STREAK, assemble, callKey, charsOf, estimatePrompt, hardRedirect, pctOf, promptBudgetOf, pruneBatch, readTurn, roundsFor, sessionSummary, shouldExportToShelf, slideTurns, smallArgs, stripDeskMessages, summaryPath, systemPrompt, turnHeader } from "./workshop_window.mjs";
 
 // who is talking to the Coder: the owner's name from the settings (the Demo: Riley, word for word as before), or "the user"
@@ -118,8 +119,9 @@ async function runTask(job, emit, signal, over = {}) {
     const B = (ctx.budget = promptBudgetOf(ctx.brain.ctx));
     ctx.readChars = Math.min(READ_MAX_CHARS, Math.floor(B * 0.25 * 3.2));               // one read never takes more than a quarter of the window
     ctx.compact = isCompactCtx(ctx.brain.ctx); ctx.notes = new CompactNotes();          // Compact Mode: a window of 24,576 or less (workshop_compact.mjs)
+    ctx.compactGuard = new CompactLoopGuard(ctx.compact ? {} : { readLines: Infinity, readMaxLines: Infinity });   // the repeat-read guard and its read ledger exist for full-size runs too (no 80-line cap there)
     if (ctx.compact) Object.assign(ctx, { readChars: compactReadChars(B), readLines: COMPACT.readLines, readMaxLines: COMPACT.readMaxLines,
-      maxRounds: compactMaxRounds(ctx.mode, ctx.maxRounds), compactGuard: new CompactLoopGuard() });   // one call a round needs more rounds
+      maxRounds: compactMaxRounds(ctx.mode, ctx.maxRounds) });   // one call a round needs more rounds (limits stay compact-only)
     addStep(ctx, { icon: "🧠", label: `Coder connected: ${ctx.brain.model || "coder"}${ctx.brain.ctx ? ` (${ctx.brain.ctx.toLocaleString()} context, ${B.toLocaleString()} for the prompt${ctx.compact ? " · compact mode" : ""})` : ""} · ${label}${ctx.allowDesk ? " · Desk open" : ""}${turnNo > 1 ? ` · follow-up ${turnNo}` : ""}` });
 
     emit({ type: "status", text: "Pre-flight: searching the Workshop Shelf…" });
@@ -148,7 +150,7 @@ async function runTask(job, emit, signal, over = {}) {
       } catch (e) { addStep(ctx, { icon: e instanceof FenceError ? "🚫" : "⚠️", label: `Pin ${pin} not attached: ${e.message}` }); }
     }
 
-    const tools0 = ctx.mode === "build" ? [...READ_TOOLS, ...BUILD_TOOLS] : READ_TOOLS;
+    const tools0 = ctx.mode === "build" ? [...READ_TOOLS, ...BUILD_TOOLS, ...SUBPASS_TOOLS] : READ_TOOLS;
     const tools = ctx.compact ? compactTools(ctx.mode, activeProject()) : !activeProject().isHouse ? projectTools(tools0, activeProject()) : isHouse() ? tools0 : publicTools(tools0, { root: DEMO, code: CONFIG.folders.code, app: CONFIG.folders.app });   // the Demo keeps its texts
     const toolsChars = JSON.stringify(tools).length;
     const what = turnNo === 1 ? "Task" : `Follow-up (turn ${turnNo})`;
@@ -249,12 +251,17 @@ async function runTask(job, emit, signal, over = {}) {
         else { try { args = JSON.parse(call.function.arguments || "{}"); if (!args || typeof args !== "object") args = {}; } catch { out = { content: "Error: the tool arguments were not valid JSON." }; } }
         if (!out && runIdx && !runIdx.has(ci)) { out = { content: SKIP_MSG, skip: true }; skipped++; }
         if (!out && ctx.compact && !offeredNames.has(name)) out = { content: `Error: ${name} is not available in compact mode. Use one of: ${[...offeredNames].join(", ")}.`, usageError: true };
+        if (!out && !ctx.compact && SUBPASS_NAMES.has(name)) {
+          emit({ type: "status", text: `Running ${name}…` });
+          out = await runSubpassTool(name, args, { ctx, io, emit });
+        }
         if (!out && ctx.compact && name === "save_note") {
           const said = ctx.notes.save(args.key, args.note);
           ctx.compactGuard.noteToolResult("save_note", ctx.notes.size);
           out ={ content: said, label: said.startsWith("Saved") ? `📝 Saved note: ${said.match(/^Saved note "(.*)" \(/)[1]}` : `⚠️ save_note: ${said}` };
         }
         if (!out && ctx.compact) out = guardCall(ctx, name, args, messages);              // a repeat read, or recall_workshop past its cap
+        if (!out && !ctx.compact && name === "read_file") out = guardRead(ctx, args, messages);         // full-size runs get only the repeat-read guard, never the compact caps
         if (!out && ctx.withdrawn.has(name)) out = { content: "", repeat: true };           // called anyway while switched off
         if (!out && TRACKED.has(name)) {
           key = callKey(name, args);
@@ -265,6 +272,7 @@ async function runTask(job, emit, signal, over = {}) {
           out = name === "read_turn" ? readTurn(thread, args, ctx) : await io.runTool(name, args, ctx);
           if (key && !out.usageError && !out.blocked) ctx.seen.add(key);                    // a refused call is not a run
           if (ctx.compact) afterTool(ctx, name, args, out, call.id);                          // the lines returned, edits, and the save_note tip
+          else trackReadOrEdit(ctx, name, args, out, call.id);                                // full-size runs: only the read ledger + guard bookkeeping, no tips
           if ((name === "edit_file" || name === "write_file") && out.ok) { ctx.seen.clear(); ctx.streak.clear(); ctx.withdrawn.clear(); }   // files changed: every read and test may run again
         }
         if (out.repeat || out.usageError) {                                                  // blocked: count it, and redirect at 2 in a row

@@ -234,6 +234,21 @@ const NARROW = matchMedia("(max-width:860px)");
 function setSide(open, keep) { document.body.classList.toggle("collapsed", !open); $("sideBtn").setAttribute("aria-expanded", open ? "true" : "false"); $("sideBtn").setAttribute("aria-label", open ? t("header.sideHide") : t("header.sideShow")); if (!keep) LS.set("wl.side", open ? "1" : "0"); }
 $("sideBtn").onclick = () => setSide(document.body.classList.contains("collapsed"), NARROW.matches);
 setSide(!NARROW.matches && LS.get("wl.side", "1") === "1", true);
+// Live Plan Checklist: rebuilt inside the active turn card each time a "plan" event arrives from the run feed
+// (emitted by plan_task / complete_step in workshop_subpass.mjs). Escaped text only; setWin skips identical HTML.
+function renderPlan(el, ev) {
+  if (!el || !ev || !Array.isArray(ev.steps)) return;
+  var box = el.querySelector(".planbox");
+  if (!box) { box = document.createElement("div"); box.className = "planbox"; el.appendChild(box); }
+  var done = ev.done || {}, html = "", doneN = 0;
+  for (var i = 0; i < ev.steps.length; i++) {
+    var sum = done[i + 1] != null ? String(done[i + 1]) : "";
+    var isDone = sum !== "";
+    if (isDone) doneN++;
+    html += "<div class='planstep" + (isDone ? " done" : "") + "'><span class='pmark'>" + (isDone ? "[\u2713]" : "[ ]") + "</span><span class='ptitle'>" + esc(ev.steps[i]) + "</span>" + (isDone ? "<span class='psum'>" + esc(sum) + "</span>" : "") + "</div>";
+  }
+  setWin(box, "<div class='plantitle'>" + esc(t("plan.title", { done: doneN, total: ev.steps.length })) + "</div>" + html);
+}
 // (the shelf, the card beside it and the Library are part 1b: workshop_page_script_shelf.mjs, since Nov 23, 2026)`;
 
 export { SCRIPT_CORE };

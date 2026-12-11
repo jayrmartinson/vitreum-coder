@@ -3,6 +3,7 @@ workshop_config.json
 workshop_config.bak.json
 AGENTS.bak.md
 Sessions/
+Projects/
 Shelf/
 Index/
 inbox/
@@ -11,6 +12,7 @@ inbox/
 llama-cpp*/
 bin/
 opt-runs*/
+bench_ledger.jsonl
 Archive/
 *.gguf
 *.part

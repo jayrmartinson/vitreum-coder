@@ -72,7 +72,7 @@ function assemble(messages, ctx) {
     if (m === ctx.userMsg && ctx.header) o.content = `${ctx.header}\n\n${o.content}`;
     return o;
   });
-  return ctx.compact && ctx.notes ? withNotes(out, ctx.notes.formatBlock()) : out;   // Compact Mode: Verified Notes, request only
+  return ctx.notes ? withNotes(out, ctx.notes.formatBlock()) : out;   // the [Already Read] ledger (and compact Verified Notes): attached for both modes when non-empty
 }
 function estimatePrompt(ctx, out) {
   const c = charsOf(out) + (ctx.toolChars || 0);

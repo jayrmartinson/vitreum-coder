@@ -239,7 +239,7 @@ async function projectsTests(check, more = null) {
       && !(existsSync(ARCHIVE) ? readdirSync(ARCHIVE) : []).some((n) => /removed-project-(self-test-proj|fresh-root)/.test(n)), JSON.stringify([r2, r3]));
     check("projects page: the Library has Rename and Remove…, Settings → Safety has the project's own panel, and the page calls update and remove",
       /id="libRenProj" disabled data-i18n="shelf\.rename">Rename<\/button><button type="button" id="libRemProj" disabled data-i18n="lib\.remProj">Remove…<\/button>/.test(PAGE) && /<div id="aProjSafety" hidden><\/div>/.test(PAGE)
-      && /"\/api\/projects\/update"/.test(PAGE) && /"\/api\/projects\/remove"/.test(PAGE) && /t\("proj\.remDetail", \{ root: p\.root, demo: projHouseName\(\) \}\)/.test(PAGE) && /Its code folder on disk is NOT touched/.test(EN["proj.remDetail"])
+      && /"\/api\/projects\/update"/.test(PAGE) && /"\/api\/projects\/remove"/.test(PAGE) && /t\("proj\.remDetail", \{ root: p\.root, house: projHouseName\(\) \}\)/.test(PAGE) && /Its code folder on disk is NOT touched/.test(EN["proj.remDetail"])
       && /t\("proj\.sBanner", \{ name: "\\u0001" \}\)/.test(PAGE) && EN["proj.sBanner"] === "Safety harness for: {name} — changes apply immediately without restarting" && /projRulesNote\(j\)/.test(PAGE) && /projSafetySave\(true\)/.test(PAGE), "");
     if (more) await more(check, { tmp, meta });                                     // more checks in this throwaway folder (cleared below)
   } finally {

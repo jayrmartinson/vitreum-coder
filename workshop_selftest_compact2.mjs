@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runTool } from "./workshop_tools_more.mjs";
 import { FOLD_PROMPT, assemble, estimatePrompt, pruneBatch } from "./workshop_window.mjs";
-import { COMPACT, CompactLoopGuard, CompactNotes, FINAL_RETRY, LEDGER_HEAD, NOTES_HEAD, NOTE_NUDGE, NO_REPORT, RECALL_STOP, RECALL_TIP, ReadLedger, SEARCH_TIP, afterTool, looksLikeRawToolCall, mergeRanges, stripToolCallBlocks } from "./workshop_compact.mjs";
+import { COMPACT, CompactLoopGuard, CompactNotes, FINAL_RETRY, LEDGER_HEAD, NOTES_HEAD, NOTE_NUDGE, NO_REPORT, RECALL_STOP, RECALL_TIP, ReadLedger, SEARCH_TIP, guardRead, trackReadOrEdit, afterTool, looksLikeRawToolCall, mergeRanges, stripToolCallBlocks } from "./workshop_compact.mjs";
 import { REPORT, fileOut, lastThread, mockWorld, runMock } from "./workshop_selftest_mock.mjs";
 import { activeProject, createProject, listProjects, setProjectsDir, switchProject } from "./workshop_projects.mjs";
 
@@ -44,7 +44,7 @@ async function compactGuardTests(check, { user, msgs, big, sp, mockRead, w4, w5,
   const b2 = L2.formatBlock(), kept2 = b2.split("\n").filter((l) => l.startsWith("- "));
   check(`ledger: at most 12 files and about 600 characters (${b2.length}); the newest kept, and how many earlier ones were left out`,
     kept2.length <= 12 && b2.length <= 620 && b2.includes("file_number_20.mjs") && !b2.includes("file_number_1.mjs") && new RegExp(`\\(\\+${20 - kept2.length} earlier files left out\\)$`).test(b2), b2);
-  const lctx = { compact: true, notes: new CompactNotes(), userMsg: user, seen: new Set(), toolChars: 0 }, lplain = { ...lctx, compact: false };
+  const lctx = { compact: true, notes: new CompactNotes(), userMsg: user, seen: new Set(), toolChars: 0 }, lplain = { ...lctx, notes: null };
   lctx.notes.ledger.read("Program/f0.mjs", 1, 80);
   const lmsgs = msgs.map((m) => ({ ...m, pruned: false, content: m.role === "tool" ? fileOut("Program/f.mjs", 1, 3000) : m.content }));
   const lWith = estimatePrompt(lctx, assemble(lmsgs, lctx)), lWithout = estimatePrompt(lplain, assemble(lmsgs, lplain));
@@ -81,7 +81,30 @@ async function compactGuardTests(check, { user, msgs, big, sp, mockRead, w4, w5,
   check("auto guards in a mock run: the 2nd empty search gets the plain-word tip as its own tool reply (once, inside the cap); the ledger is shown from the next request on and never stored",
     last8(3).content.endsWith(SEARCH_TIP) && last8(3).content.split("[Compact tip").length === 2 && last8(3).content.length <= COMPACT.toolCap && !last8(2).content.includes("[Compact tip")
       && w8.log.main.slice(1).every((r) => r.messages.some((m) => String(m.content).includes(`${LEDGER_HEAD}\n- Program/zz_mock.mjs (lines 1-40)`))) && !JSON.stringify(t8.messages).includes(LEDGER_HEAD) && w8.log.main.every((r) => validOrder(r.messages)), last8(3).content);
-  check("auto guards: a run over 24k has no ledger and no tips", !w4.log.main.concat(w5.log.main).some((r) => r.messages.some((m) => /\[Already Read in This Run|\[Compact tip/.test(String(m.content)))), "");
+  check("auto guards: a run over 24k has no compact tips", !w4.log.main.concat(w5.log.main).some((r) => r.messages.some((m) => /\[Compact tip/.test(String(m.content)))), "");
+
+  // ---- full-size runs (Dec 10, 2026): the same ledger and repeat-read guard, with none of the compact caps ----
+  {
+    const aMsgs = [{ role: "user", content: "first" }, { role: "user", content: "second" }];
+    const lnFull = new CompactNotes(); lnFull.ledger.read("Program\\a.mjs", 1, 10);
+    check("non-compact assemble: the [Already Read] block rides along when the ledger has entries, and is left out when it is empty",
+      assemble(aMsgs, { compact: false, notes: lnFull }).some((m) => String(m.content).includes(LEDGER_HEAD))
+        && !assemble(aMsgs, { compact: false, notes: new CompactNotes() }).some((m) => String(m.content).includes(LEDGER_HEAD)), "");
+    await inProject(sp, () => {
+      const fctx = { compactGuard: new CompactLoopGuard({ readLines: Infinity, readMaxLines: Infinity }), notes: new CompactNotes(), allowDesk: false };
+      const fArgs = { path: "workshop_compact.mjs", start_line: 1, end_line: 80 };
+      const fOut = { content: "File: workshop_compact.mjs (lines 1-80 of 900)\n1| // a stand-in read for the guard tests\n" };
+      trackReadOrEdit(fctx, "read_file", fArgs, fOut, "f1");
+      check("full-size guard: a repeat or overlapping live read is skipped, and re-reads are allowed once that tool message is pruned",
+        guardRead(fctx, { path: "workshop_compact.mjs", start_line: 40, end_line: 60 }, [{ role: "tool", tool_call_id: "f1", content: fOut.content }]) !== null
+          && guardRead(fctx, fArgs, [{ role: "tool", tool_call_id: "f1", content: fOut.content, pruned: true }]) === null, "");
+      trackReadOrEdit(fctx, "edit_file", { path: "workshop_compact.mjs" }, { ok: true }, "f2");
+      check("full-size guard: a successful edit_file lets the file be read again", guardRead(fctx, fArgs, []) === null, "");
+      trackReadOrEdit(fctx, "read_file", fArgs, fOut, "f3");
+      check("full-size guard: a whole-file read (no end_line) is not skipped after only lines 1-80 of a 900-line file were read",
+        guardRead(fctx, { path: "workshop_compact.mjs", start_line: 1 }, [{ role: "tool", tool_call_id: "f3", content: fOut.content }]) === null, "");
+    });
+  }
 
   // ---- the Shelf recall cap (Dec 8, 2026): 3 recall_workshop calls that ran, a tip on the 2nd, the rest redirected ----
   const recalls = (nCtx) => mockWorld({ nCtx, script: (n) => (n <= 5 ? { calls: [["recall_workshop", { query: `topic ${n}` }]] } : {}) });

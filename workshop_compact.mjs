@@ -219,6 +219,9 @@ class CompactLoopGuard {
   // the lines a read_file call asks for, as toolRead reads them in Compact Mode
   span(startLine, endLine) {
     const s = Math.max(1, Math.floor(Number(startLine) || 1));
+    // full-size mode (readLines Infinity) with no end_line asked for: cover from s to end-of-file;
+    // in checkRead this only hits when a prior live slice reached eof (r.eof && s <= r.b)
+    if (this.readLines === Infinity && !endLine) return [s, Infinity];
     let e = Math.floor(Number(endLine) || s + this.readLines - 1);
     if (e < s) e = s + this.readLines - 1;
     return [s, Math.min(e, s + this.readMaxLines - 1)];
@@ -273,7 +276,7 @@ function guardRead(ctx, args, messages = []) {
   const said = t && ctx.compactGuard.checkRead(t.shown, args.start_line, args.end_line, t.stamp, live);
   if (!said) return null;
   const [s, e] = ctx.compactGuard.span(args.start_line, args.end_line);
-  return { content: said, label: `🔁 Skipped repeat read of ${t.shown} (lines ${s}-${e})` };
+  return { content: said, label: `🔁 Skipped repeat read of ${t.shown} ${e === Infinity ? `(from line ${s})` : `(lines ${s}-${e})`}` };
 }
 // before any tool in Compact Mode (workshop_run.mjs): a repeat read, or a recall_workshop past the cap, gets a redirect
 function guardCall(ctx, name, args, messages) {
@@ -281,15 +284,20 @@ function guardCall(ctx, name, args, messages) {
   if (name === "recall_workshop" && ctx.compactGuard.recalls >= RECALL_CAP) return { content: RECALL_STOP, label: `🔁 Skipped recall_workshop (compact limit ${RECALL_CAP}/${RECALL_CAP})` };
   return null;
 }
-// after a tool ran: record the lines read_file returned, forget a file edit_file/write_file changed, and the save_note tip
-function afterTool(ctx, name, args, out, callId) {
+// the read/edit bookkeeping shared by Compact Mode's afterTool and full-size runs (workshop_run.mjs)
+function trackReadOrEdit(ctx, name, args, out, callId) {
   const g = ctx.compactGuard;
-  if (name === "recall_workshop") { g.recalls = (g.recalls || 0) + 1; g.zeroSearches = 0; if (g.recalls === 2) out.nudge = RECALL_TIP; return; }   // only calls that ran count
   if (name === "read_file") {
     const m = String(out.content || "").match(/^File: .*? \(lines (\d+)-(\d+) of (\d+)\)/), t = m && readTarget(args.path, ctx);
     if (t) { g.recordRead(t.shown, m[1], m[2], m[3], t.stamp, callId); ctx.notes.ledger.read(t.shown, m[1], m[2]); }   // the lines returned
   }
   if ((name === "edit_file" || name === "write_file") && out.ok) { const t = readTarget(args.path, ctx); if (t) { g.invalidateFile(t.shown); ctx.notes.ledger.edited(t.shown); } }
+}
+// after a tool ran: record the lines read_file returned, forget a file edit_file/write_file changed, and the save_note tip
+function afterTool(ctx, name, args, out, callId) {
+  const g = ctx.compactGuard;
+  if (name === "recall_workshop") { g.recalls = (g.recalls || 0) + 1; g.zeroSearches = 0; if (g.recalls === 2) out.nudge = RECALL_TIP; return; }   // only calls that ran count
+  trackReadOrEdit(ctx, name, args, out, callId);
   // a search that found nothing: only the plain-word tip (it is no read worth a note); one tip at most per result
   if (name === SEARCH_TOOL && Number.isFinite(out.matches)) { const tip = g.noteSearch(out.matches); if (out.matches === 0) { out.nudge = tip; return; } }
   if (name === "read_file" || name === SEARCH_TOOL) out.nudge = g.noteToolResult(name, ctx.notes.size);
@@ -340,4 +348,4 @@ function compactResult(content, nudge = "") {
   return `${c.slice(0, keep)}\n… (${c.length - keep} more characters cut)${nudge}`;
 }
 
-export { COMPACT, COMPACT_MAX_CTX, CompactLoopGuard, CompactNotes, FINAL_RETRY, LEDGER_HEAD, NOTES_HEAD, NOTE_NUDGE, NO_REPORT, READ_HINT, RECALL_CAP, RECALL_STOP, RECALL_TIP, ReadLedger, SEARCH_TIP, SEARCH_TOOL, SKIP_MSG, WRAP_LINE, guardCall, guardFinalReport, looksLikeRawToolCall, mergeRanges, stripToolCallBlocks, afterTool, agentsExcerpt, compactMaxRounds, compactPick, compactReadChars, compactResult, compactSystemPrompt, compactTools, guardRead, isCompactCtx, pathKey, withNotes };
+export { COMPACT, COMPACT_MAX_CTX, CompactLoopGuard, CompactNotes, FINAL_RETRY, LEDGER_HEAD, NOTES_HEAD, NOTE_NUDGE, NO_REPORT, READ_HINT, RECALL_CAP, RECALL_STOP, RECALL_TIP, ReadLedger, SEARCH_TIP, SEARCH_TOOL, SKIP_MSG, WRAP_LINE, guardCall, guardFinalReport, looksLikeRawToolCall, mergeRanges, stripToolCallBlocks, afterTool, agentsExcerpt, compactMaxRounds, compactPick, compactReadChars, compactResult, compactSystemPrompt, compactTools, guardRead, isCompactCtx, pathKey, trackReadOrEdit, withNotes };

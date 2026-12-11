@@ -183,6 +183,15 @@ pre{white-space:pre-wrap;word-break:break-word;font:13px/1.6 var(--mono);backgro
 .act.undo:hover{color:var(--amber2);border-color:var(--amber)}
 .act.undo.did,.act.undo:disabled{opacity:.7;cursor:default;color:var(--muted);border-color:transparent;background:none;box-shadow:none}
 .tmeta{margin-left:auto;font:12px var(--mono);color:var(--muted)}
-.saved{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid var(--line2);color:var(--muted);font:italic 13px var(--serif);cursor:help}`;
+.saved{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid var(--line2);color:var(--muted);font:italic 13px var(--serif);cursor:help}
+/* live plan checklist inside the active turn card (plan_task / complete_step events) */
+.planbox{margin:8px 14px;padding:7px 10px;border:1px solid var(--c-line,var(--line2));border-radius:8px;background:var(--c-surface2,var(--obs));font:12px var(--mono)}
+.plantitle{color:var(--c-accent,var(--amber));font-weight:600;letter-spacing:.04em;margin-bottom:3px}
+.planstep{display:flex;gap:6px;align-items:baseline;color:var(--c-muted,var(--muted));line-height:1.55}
+.planstep.done{color:var(--c-text,var(--ink))}
+.planstep .pmark{flex:none;color:var(--c-muted,var(--muted))}
+.planstep.done .pmark{color:var(--c-ok,var(--verdi2))}
+.planstep .ptitle{min-width:0}
+.planstep .psum{margin-left:auto;flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--c-muted,var(--muted));font-size:11px}`;
 
 export { CSS_BENCH };

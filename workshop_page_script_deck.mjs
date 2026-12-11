@@ -330,6 +330,7 @@ async function send() {
     if (ev.type === "status") { el.querySelector(".dlive").textContent = ev.text; state(ev.text); const rd = /round (\d+) of (\d+)/.exec(ev.text || ""); if (rd) setTubes(+rd[1], +rd[2]); }
     else if (ev.type === "meter") setGauge(ev.est, ev.budget);
     else if (ev.type === "step") addStep(el, ev);
+    else if (ev.type === "plan") renderPlan(el, ev);
     else if (ev.type === "think") addThinking(el, ev.t);
     else if (ev.type === "text") { const lv = el.querySelector(".live"); lv.hidden = false; lv.textContent += ev.t; lv.scrollTop = 1e9; }
     else if (ev.type === "round") { const lv = el.querySelector(".live"); lv.textContent = ""; lv.hidden = true; }

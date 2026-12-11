@@ -41,6 +41,9 @@ import { modelsTests } from "./workshop_selftest_models.mjs";
 import { modalTests } from "./workshop_selftest_modal.mjs";
 import { compactTests } from "./workshop_selftest_compact.mjs";
 import { presenceTests } from "./workshop_selftest_presence.mjs";
+import { subpassTests } from "./workshop_selftest_subpass.mjs";
+import { previewTests } from "./workshop_selftest_preview.mjs";
+import { gpuProcsTests } from "./workshop_selftest_gpu_procs.mjs";
 
 // ======================================================================================================================
 // 11. SELF-TEST (no brain, no files changed)
@@ -120,6 +123,36 @@ async function selfTest() {
   const reportWithTag = "## 1. Summary\nFixed literal `</think>` stripping in Lead Reports.\n\n## 2. Details\n```js\nconst re = /<\/think>/;\n```\nAll tests green.";
   check("stripUnquotedEndThink preserves backticked and fenced </think>", stripUnquotedEndThink(reportWithTag) === reportWithTag, stripUnquotedEndThink(reportWithTag).slice(0, 120));
   check("stripUnquotedEndThink still strips real preamble before unquoted </think>", stripUnquotedEndThink("scratchpad</think>Real reply about `</think>`.").trim() === "Real reply about `</think>`.", stripUnquotedEndThink("scratchpad</think>Real reply about `</think>`."));
+  // Dec 10, 2026: mentions of the closing tag inside code, quotes, regexes or plain prose must survive stripping
+  const CT = "<" + "/think>";
+  const OT = "<" + "think>";
+  const dbl = "The guide says ``keep " + CT + " out`` in the note.";
+  check("stripUnquotedEndThink keeps a double-backticked mention", stripUnquotedEndThink(dbl) === dbl, stripUnquotedEndThink(dbl));
+  const sq = "He said 'the " + CT + " tag ends the block' and moved on.";
+  check("stripUnquotedEndThink keeps a single-quoted mention", stripUnquotedEndThink(sq) === sq, stripUnquotedEndThink(sq));
+  const dq = 'She said "the ' + CT + ' tag ends the block" and moved on.';
+  check("stripUnquotedEndThink keeps a double-quoted mention", stripUnquotedEndThink(dq) === dq, stripUnquotedEndThink(dq));
+  const reEsc = "const re = /<\\/think>/; // strips the old tag";
+  check("stripUnquotedEndThink keeps an escaped regex-literal mention", stripUnquotedEndThink(reEsc) === reEsc, stripUnquotedEndThink(reEsc));
+  const reRaw = "strip /" + CT + "/ inline in the sentence";
+  check("stripUnquotedEndThink keeps an unescaped regex-literal mention", stripUnquotedEndThink(reRaw) === reRaw, stripUnquotedEndThink(reRaw));
+  const mid = "The docs mention " + CT + " inline in a sentence about prose.";
+  check("stripUnquotedEndThink leaves a mid-sentence prose mention alone", stripUnquotedEndThink(mid) === mid, stripUnquotedEndThink(mid));
+  const preamble = "scratchpad\n\n" + CT + "\n\nReal reply about `x`.";
+  check("stripUnquotedEndThink still strips a real leading preamble", stripUnquotedEndThink(preamble).trim() === "Real reply about `x`.", stripUnquotedEndThink(preamble));
+  let shown3 = "", thought3 = ""; const sp3 = thinkSplitter((t) => (shown3 += t), (t) => (thought3 += t));
+  const spanIn = "Use `" + OT + " here and " + CT + " there` done.";
+  for (const piece of [spanIn.slice(0, 10), spanIn.slice(10, 24), spanIn.slice(24)]) sp3.feed(piece); sp3.end();
+  check("thinkSplitter keeps tags inside multi-word backtick spans", shown3 === spanIn && thought3 === "", JSON.stringify({ shown3, thought3 }));
+  let shown4 = "", thought4 = ""; const sp4 = thinkSplitter((t) => (shown4 += t), (t) => (thought4 += t));
+  const fenceIn = "before\n```js\n// " + OT + " then " + CT + "\n```\nafter the code";
+  for (const piece of [fenceIn.slice(0, 9), fenceIn.slice(9, 30), fenceIn.slice(30)]) sp4.feed(piece); sp4.end();
+  check("thinkSplitter keeps tags inside fenced code blocks", shown4 === fenceIn && thought4 === "", JSON.stringify({ shown4, thought4 }));
+  // Dec 10, 2026: code inside a thinking block stays in the thought even across backtick spans and chunk splits
+  let shown5 = "", thought5 = ""; const sp5 = thinkSplitter((t) => (shown5 += t), (t) => (thought5 += t));
+  const codeIn = OT + "check `foo` here" + CT + "Done";
+  for (const piece of [codeIn.slice(0, 10), codeIn.slice(10, 20), codeIn.slice(20)]) sp5.feed(piece); sp5.end();
+  check("thinkSplitter keeps backticked code inside a thinking block", shown5 === "Done" && thought5 === "check `foo` here", JSON.stringify({ shown5, thought5 }));
   check("secrets redacted", !redact("key xai-abcdefghijklmnop1234 and 1234567890:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef12").includes("abcdefghijklmnop"), redact("key xai-abcdefghijklmnop1234"));
   check("old_text line numbers stripped", stripNumbers("12| const a = 1;\n13|   b();") === "const a = 1;\n  b();", stripNumbers("12| const a = 1;\n13|   b();"));
   check("netstat parsing", JSON.stringify(listenersOn(28505, "  TCP    127.0.0.1:28505        0.0.0.0:0              LISTENING       4242\n  TCP    127.0.0.1:28506        0.0.0.0:0              LISTENING       77")) === "[4242]", "");
@@ -178,6 +211,10 @@ async function selfTest() {
   await compactTests(check);
   // ---- presence_penalty in Settings → Advanced, and Compact Mode up to 24k (Dec 8, 2026) ----
   await presenceTests(check);
+  await subpassTests(check);
+  // ---- Vitreum v1.2 (Dec 11, 2026): Live Preview (a throwaway project, a throwaway server) and the GPU Process Inspector ----
+  await previewTests(check);
+  await gpuProcsTests(check);
   // the simple New Project window, Python detection and Settings → Coder Models (Dec 7, 2026) run inside its throwaway folder
   await projectsTests(check, async (c, ctx) => { await projects2Tests(c, ctx); await modelsTests(c, ctx); });
   console.log(`\n${pass} passed, ${fail} failed`);
