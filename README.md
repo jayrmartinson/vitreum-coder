@@ -6,6 +6,8 @@ A local AI coding workshop for your own PC — zero npm dependencies, no cloud a
 
 ![Vitreum — Laboratory theme](docs/screenshots/theme-laboratory.jpg)
 
+![Vitreum — Clean Light theme with Live Preview drawer](docs/screenshots/preview-light.jpg)
+
 <details>
 <summary>More screenshots: Setup Wizard & built-in themes (Dark, Light, Terminal)</summary>
 
@@ -31,7 +33,8 @@ A local AI coding workshop for your own PC — zero npm dependencies, no cloud a
 - **Visual diff cards:** Every edit shown with line numbers, +/− counts, and a Raw view.
 - **Built-in GPU Optimizer:** Runs a quick local `llama.cpp` benchmark against your hardware, offers to auto-apply the winning settings, and summarizes next levers using the bundled [inference-optimisation skill](https://github.com/sybil-solutions/inference-optimisation-skill) by **0xSero / Sybil Solutions**.
 - **Coding harnesses:** Use the built-in Coder, or switch to **Codex CLI**, **Pi**, or **OpenCode** — with one-click in-app install for Codex CLI and Pi, routed directly to your local brain.
-- **Projects & small models (new in 1.1):** Open any folder as its own project, with its own fence, rules, threads and optional Python checks; add and tune `.gguf` models from Settings; and Compact Mode keeps small models (24k context or less) on track.
+- **Projects & small models (1.1):** Open any folder as its own project, with its own fence, rules, threads and optional Python checks; add and tune `.gguf` models from Settings; and Compact Mode keeps small models (24k context or less) on track.
+- **Live Preview & GPU Inspector (new in 1.2):** Sandboxed side-by-side preview drawer with live runtime error capture and one-click **Send to Coder**, click-to-inspect per-GPU VRAM/process monitor with safe single-PID stop, and a structured step checklist + subpass harness.
 - **Looks, skins & bundles:** Five built-in looks, CSS-only custom skin packs (`skins/`), 13 languages, and shareable JSON setup bundles (which never include keys, paths, or privacy rules).
 
 ## Quick start (Windows 10 / 11)
@@ -42,7 +45,7 @@ A local AI coding workshop for your own PC — zero npm dependencies, no cloud a
 
 *(Prefer not to use an installer? Download `Vitreum-v1.2.0-win-x64.zip` from [Releases](https://github.com/jayrmartinson/vitreum-coder/releases/latest), extract it anywhere, and double-click `Start Vitreum.bat`.)*
 
-**Running from source (`git clone`):** Double-click **`Start Vitreum.bat`** — if Node.js 22+ is not installed on your PC, it automatically downloads the official portable Node.js LTS runtime into `bin\node\` (SHA-256 verified against `nodejs.org`) without changing your system PATH. From a terminal with Node.js 22+, you can also run `npm start` or `npm test` (1158 checks).
+**Running from source (`git clone`):** Double-click **`Start Vitreum.bat`** — if Node.js 22+ is not installed on your PC, it automatically downloads the official portable Node.js LTS runtime into `bin\node\` (SHA-256 verified against `nodejs.org`) without changing your system PATH. From a terminal with Node.js 22+, you can also run `npm start` or `npm test` (1241 checks).
 
 Your settings live in `workshop_config.json` (created by the wizard and ignored by git). Coder rules live in `AGENTS.md`, and reusable task starters live in `prompt_cards.json`.
 
